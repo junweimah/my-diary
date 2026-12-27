@@ -1,6 +1,6 @@
 // Writing one day: date, mood, title, text, photos and gratitude list.
 import { addDays, longDate, shortDate, today } from './dates.js';
-import { isEmpty } from './journal.js';
+import { isEmpty, parseMoods } from './journal.js';
 import { preparePhoto } from './photos.js';
 import { ask, connectionLine, el, icon, iconButton, photoImage, statusText } from './ui.js';
 
@@ -135,15 +135,17 @@ export function editorView(app, route) {
   function moodSection() {
     const choices = app.moods();
     // An old mood that is hidden or not mapped yet still shows on entries that use it.
-    if (doc.mood_id && !choices.some((mood) => mood.mood_id === doc.mood_id)) choices.push(app.mood(doc.mood_id));
+    choices.push(...app.moodsOf(doc).filter((mood) => !choices.some((other) => other.mood_id === mood.mood_id)));
     const buttons = choices.map((mood) => el('button', {
-      type: 'button', class: 'mood', 'aria-pressed': String(doc.mood_id === mood.mood_id),
-      onclick() {
-        journal.edit(doc, { mood_id: doc.mood_id === mood.mood_id ? '' : mood.mood_id });
-        buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(choices[i].mood_id === doc.mood_id)));
+      type: 'button', class: 'mood', 'aria-pressed': String(doc.moods.includes(mood.mood_id)),
+      onclick(event) {
+        const id = mood.mood_id;
+        const isOn = !doc.moods.includes(id);
+        journal.edit(doc, { moods: isOn ? [...doc.moods, id] : doc.moods.filter((other) => other !== id) });
+        event.currentTarget.setAttribute('aria-pressed', String(isOn));
       },
     }, el('span', { class: 'emoji' }, mood.emoji || '•'), mood.label));
-    return el('section', {}, el('h2', {}, 'Mood'), el('div', { class: 'moods' }, buttons));
+    return el('section', {}, el('h2', {}, 'Moods'), el('div', { class: 'moods' }, buttons));
   }
 
   // ---- photos ----
@@ -208,10 +210,10 @@ export function editorView(app, route) {
   function version(part, row) {
     if (!row) return el('p', {}, 'Deleted');
     if (part === 'gratitude') return el('ol', {}, JSON.parse(row.items || '[]').map((item) => el('li', {}, item)));
-    const mood = app.mood(row.mood_id);
+    const moods = parseMoods(row.mood_id).map((id) => { const mood = app.mood(id); return `${mood.emoji} ${mood.label}`.trim(); }).join(', ');
     const photos = JSON.parse(row.photo_ids || '[]').length;
     return el('div', {},
-      el('p', { class: 'hint' }, [longDate(row.date), mood && `${mood.emoji} ${mood.label}`, photos && `${photos} photo${photos > 1 ? 's' : ''}`].filter(Boolean).join(' · ')),
+      el('p', { class: 'hint' }, [longDate(row.date), moods, photos && `${photos} photo${photos > 1 ? 's' : ''}`].filter(Boolean).join(' · ')),
       row.title && el('h3', {}, row.title), el('p', { class: 'text' }, row.content));
   }
 
@@ -219,7 +221,7 @@ export function editorView(app, route) {
     return Object.entries(doc.conflict).map(([part, { remote }]) => {
       const mine = doc.deleting ? null : part === 'gratitude'
         ? { items: JSON.stringify(doc.items.filter((item) => item.trim())) }
-        : { date: doc.date, mood_id: doc.mood_id, title: doc.title, content: doc.content, photo_ids: JSON.stringify(doc.photos) };
+        : { date: doc.date, mood_id: doc.moods.join(','), title: doc.title, content: doc.content, photo_ids: JSON.stringify(doc.photos) };
       const choice = (title, row, keep, label) => el('section', { class: 'version' }, el('h2', {}, title), version(part, row),
         el('button', { type: 'button', class: 'quiet', onclick: () => journal.resolve(doc, part, keep) }, label));
       return el('div', { class: 'versions' },

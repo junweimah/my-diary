@@ -1,5 +1,5 @@
 // First-time setup, the PIN screen, and "Forgot PIN".
-import { el } from './ui.js';
+import { el, icon } from './ui.js';
 
 const MIN_PIN = 6;
 
@@ -51,7 +51,7 @@ export function setupView(app, { reset = false, unsynced = 0 } = {}) {
     const second = pinInput('Same PIN again');
     const button = el('button', { type: 'submit' }, 'Set PIN');
     return screen(
-      el('p', {}, `Choose a PIN for this device, at least ${MIN_PIN} digits. You'll enter it each time you open the app.`),
+      el('p', {}, `Choose a PIN for this device, at least ${MIN_PIN} digits. You'll enter it each time you open the app, and it unlocks on the last digit.`),
       el('form', {
         noValidate: true,
         async onsubmit(event) {
@@ -75,49 +75,89 @@ export function setupView(app, { reset = false, unsynced = 0 } = {}) {
   return { el: view };
 }
 
-export function lockView(app) {
+// The PIN is checked as soon as its last digit is in. The number pad is part of
+// the page because browsers only allow Google's window right after a tap on the
+// page itself; taps on the phone's own keyboard may not count.
+export async function lockView(app) {
   const { line, show } = messageLine();
-  const { input, field } = pinInput('PIN');
-  const button = el('button', { type: 'submit' }, 'Unlock');
+  const length = await app.vault.pinLength();
+  const dots = el('div', { class: 'pin-dots', role: 'img' });
+  let pin = '';
+  let isChecking = false;
+  let isWaiting = false;
   let timer;
+
+  function setPin(value) {
+    pin = value;
+    dots.setAttribute('aria-label', `${pin.length} digits entered`);
+    dots.replaceChildren(...Array.from({ length: Math.max(length || MIN_PIN, pin.length) }, (_, i) => el('span', { class: i < pin.length ? 'filled' : '' })));
+    done.disabled = pin.length < MIN_PIN;
+  }
 
   function wait(ms) {
     clearInterval(timer);
+    isWaiting = true;
     const until = Date.now() + ms;
     const tick = () => {
       const seconds = Math.ceil((until - Date.now()) / 1000);
-      button.disabled = seconds > 0;
-      if (seconds > 0) {
-        const left = seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`;
-        return show(`Too many wrong PINs. Try again in ${left}.`);
-      }
+      isWaiting = seconds > 0;
+      pad.classList.toggle('waiting', isWaiting);
+      if (isWaiting) return show(`Too many wrong PINs. Try again in ${seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`}.`);
       clearInterval(timer);
       show('');
-      input.focus();
     };
     tick();
-    timer = setInterval(tick, 1000);
+    if (isWaiting) timer = setInterval(tick, 1000);
   }
 
-  const view = screen(
-    el('form', {
-      noValidate: true,
-      async onsubmit(event) {
-        event.preventDefault();
-        if (!input.value) return;
-        button.disabled = true;
-        show('');
-        const result = await app.unlock(input.value);
-        if (result.ok) return;
-        input.value = '';
-        button.disabled = false;
-        if (result.waitMs) return wait(result.waitMs);
-        show('Wrong PIN. Try again.');
-        input.focus();
-      },
-    }, field, button), line,
-    el('button', { type: 'button', class: 'link', onclick: app.forgotPin }, 'Forgot PIN?'),
-  );
-  app.vault.waitMs().then((ms) => (ms ? wait(ms) : input.focus()));
-  return { el: view, destroy: () => clearInterval(timer) };
+  async function check() {
+    if (isChecking || isWaiting) return;
+    const attempt = pin;
+    isChecking = true;
+    show('');
+    const result = await app.unlock(attempt);
+    isChecking = false;
+    if (result.ok) return;
+    if (result.waitMs) {
+      setPin('');
+      return wait(result.waitMs);
+    }
+    if (!length && attempt.length === MIN_PIN) return show('Wrong PIN. If yours is longer, keep typing, then tap OK.');
+    setPin('');
+    show('Wrong PIN. Try again.');
+  }
+
+  function press(digit) {
+    if (isWaiting || pin.length >= (length || 32)) return;
+    if (!pin) show('');
+    setPin(pin + digit);
+    if (pin.length === (length || MIN_PIN)) check();
+  }
+  function erase() {
+    if (!isChecking) setPin(pin.slice(0, -1));
+  }
+
+  const key = (label, onclick, props = {}) => el('button', { type: 'button', class: 'key', onclick, ...props }, label);
+  const done = key('OK', check, { class: `key small-key${length ? ' unused' : ''}` });
+  const pad = el('div', { class: 'pin-pad' },
+    ...'123456789'.split('').map((digit) => key(digit, () => press(digit))),
+    done, key('0', () => press('0')), key(icon('erase'), erase, { 'aria-label': 'Delete the last digit' }));
+
+  const onKey = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^\d$/.test(event.key)) press(event.key);
+    else if (event.key === 'Backspace') erase();
+    else if (event.key === 'Enter' && !length && pin.length >= MIN_PIN && event.target === document.body) check();
+  };
+  document.addEventListener('keydown', onKey);
+  setPin('');
+  const ms = await app.vault.waitMs();
+  if (ms) wait(ms);
+  return {
+    el: screen(el('p', { class: 'pin-prompt' }, 'Enter your PIN'), dots, line, pad, el('button', { type: 'button', class: 'link', onclick: app.forgotPin }, 'Forgot PIN?')),
+    destroy() {
+      clearInterval(timer);
+      document.removeEventListener('keydown', onKey);
+    },
+  };
 }

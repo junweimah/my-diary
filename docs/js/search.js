@@ -8,7 +8,7 @@ export const wordsIn = (text) => text.toLocaleLowerCase().split(/\s+/).filter(Bo
 export const isFiltering = ({ text, mood, year, photos }) => Boolean(wordsIn(text).length || mood || year || photos);
 
 export function matches(day, { text, mood, year, photos }) {
-  if (mood && day.mood_id !== mood) return false;
+  if (mood && !day.moods.includes(mood)) return false;
   if (year && !day.date.startsWith(year)) return false;
   if (photos && !day.photos.length) return false;
   const words = wordsIn(text);

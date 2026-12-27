@@ -23,13 +23,17 @@ const parseList = (text) => {
 const cleanItems = (items) => items.map((item) => item.trim()).filter(Boolean);
 const photoIds = (photos) => photos.flatMap((photo) => [photo.id, photo.thumb]).filter(Boolean);
 
+// A day can have several moods. The mood_id cell holds them separated by commas,
+// in the order they were chosen.
+export const parseMoods = (cell) => (cell ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+
 const entryFields = (row) => ({
-  mood_id: row?.mood_id ?? '', title: row?.title ?? '', content: row?.content ?? '', photos: parseList(row?.photo_ids),
+  moods: parseMoods(row?.mood_id), title: row?.title ?? '', content: row?.content ?? '', photos: parseList(row?.photo_ids),
 });
 const gratitudeFields = (row) => ({ items: parseList(row?.items).map(String) });
 const fieldsOf = { entry: entryFields, gratitude: gratitudeFields };
 
-export const hasDiary = (day) => Boolean(day.mood_id || day.title.trim() || day.content.trim() || day.photos.length);
+export const hasDiary = (day) => Boolean(day.moods.length || day.title.trim() || day.content.trim() || day.photos.length);
 export const isEmpty = (day) => !hasDiary(day) && !cleanItems(day.items).length;
 
 function buildRow(part, day, base, id, stamp) {
@@ -37,7 +41,7 @@ function buildRow(part, day, base, id, stamp) {
   if (part === 'gratitude') return { original_text: '', ...shared, items: JSON.stringify(cleanItems(day.items)) };
   return {
     source_id: '', ...shared,
-    mood_id: day.mood_id, title: day.title.trim(), content: day.content,
+    mood_id: day.moods.join(','), title: day.title.trim(), content: day.content,
     photo_ids: JSON.stringify(day.photos.map(({ id: photo, thumb, w, h }) => ({ id: photo, thumb, w, h }))),
   };
 }
@@ -47,7 +51,7 @@ function needsSaving(part, day, base) {
   if (base.date !== day.date) return true;
   if (part === 'gratitude') return JSON.stringify(cleanItems(day.items)) !== JSON.stringify(gratitudeFields(base).items);
   const old = entryFields(base);
-  return old.mood_id !== day.mood_id || old.title !== day.title.trim() || old.content !== day.content
+  return old.moods.join() !== day.moods.join() || old.title !== day.title.trim() || old.content !== day.content
     || day.photos.some((photo) => photo.local) || photoIds(old.photos).join() !== photoIds(day.photos).join();
 }
 
@@ -169,7 +173,7 @@ export function createJournal({
       if (!seen.has(date)) days.push({ date, status: 'saved', ...entryFields(null), ...gratitudeFields(row) });
     }
     for (const doc of waiting) {
-      days.push({ ...entryFields(null), date: doc.date, entryId: doc.entryId, status: statusOf(doc), mood_id: doc.mood_id, title: doc.title, content: doc.content, photos: doc.photos, items: cleanItems(doc.items) });
+      days.push({ ...entryFields(null), date: doc.date, entryId: doc.entryId, status: statusOf(doc), moods: doc.moods, title: doc.title, content: doc.content, photos: doc.photos, items: cleanItems(doc.items) });
     }
     return days.map((day) => ({ ...day, items: cleanItems(day.items) }))
       .filter((day) => !isEmpty(day) || day.status !== 'saved')
@@ -435,7 +439,10 @@ export function createJournal({
   return {
     async start() {
       data = await vault.loadData();
-      for (const doc of await vault.loadDocs()) docs.set(doc.key, doc);
+      for (const doc of await vault.loadDocs()) {
+        doc.moods ??= parseMoods(doc.mood_id); // drafts from before several moods were possible
+        docs.set(doc.key, doc);
+      }
     },
     open, close, edit, moveTo, isTaken, addPhoto, removePhoto, save, remove, discard, resolve, sync, flush, listDays, statusOf,
     hasDiaryOn: (date) => listDays().some((day) => day.date === date && hasDiary(day)),

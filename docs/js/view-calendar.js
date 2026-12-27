@@ -3,7 +3,7 @@ import { format, longDate, monthName, today } from './dates.js';
 import { hasDiary } from './journal.js';
 import { addMonths, monthGrid } from './search.js';
 import { connectionLine, el, icon, iconButton } from './ui.js';
-import { navBar } from './view-home.js';
+import { navBar, pageHead } from './view-home.js';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let month = null; // remembered, so going back returns to the same month
@@ -37,13 +37,14 @@ export function calendarView(app) {
         'aria-label': `${longDate(date)}, nothing written. Write an entry`, onclick: () => app.go({ view: 'editor', date }),
       }, number);
     }
-    const mood = app.mood(items.find((item) => item.mood_id)?.mood_id);
+    const moods = [...new Set(items.flatMap((item) => item.moods))].map(app.mood);
+    const extra = moods.length > 2 && `+${moods.length - 2}`;
     const hasPhotos = items.some((item) => item.photos.length);
-    const about = [longDate(date), mood?.label, hasPhotos && 'has photos', items.length > 1 && `${items.length} entries`, first.title].filter(Boolean);
+    const about = [longDate(date), ...moods.map((mood) => mood.label), hasPhotos && 'has photos', items.length > 1 && `${items.length} entries`, first.title].filter(Boolean);
     return el('button', {
       type: 'button', class: 'cell written', 'aria-current': date === now ? 'date' : null, 'aria-label': about.join(', '), title: first.title, onclick: () => app.openDay(first),
-    }, number, el('span', { class: 'emoji', 'aria-hidden': 'true' }, mood?.emoji || (mood ? '•' : '')),
-    el('span', { class: 'marks', 'aria-hidden': 'true' }, hasPhotos && icon('photo'), items.length > 1 && `×${items.length}`));
+    }, number, el('span', { class: `emoji${moods.length > 1 ? ' pair' : ''}`, 'aria-hidden': 'true' }, moods.slice(0, 2).map((mood) => el('span', {}, mood.emoji || '•'))),
+    el('span', { class: 'marks', 'aria-hidden': 'true' }, extra, hasPhotos && icon('photo'), items.length > 1 && `×${items.length}`));
   }
 
   function update() {
@@ -74,7 +75,7 @@ export function calendarView(app) {
   update();
   return {
     el: el('div', { class: 'page' },
-      el('header', { class: 'page-head' }, el('h1', {}, 'Calendar'), connection.el),
+      pageHead(app, 'Calendar', connection),
       el('main', {},
         el('div', { class: 'month-bar' },
           iconButton('back', 'Previous month', () => showMonth(addMonths(month, -1))),

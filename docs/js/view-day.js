@@ -38,12 +38,12 @@ export function dayView(app, route) {
   };
 
   function build() {
-    const mood = app.mood(day.mood_id);
+    const moods = app.moodsOf(day);
     body.replaceChildren(...[
       el('header', {},
         el('p', { class: 'reading-date' }, longDate(day.date)),
         day.title && el('h1', {}, day.title),
-        mood && el('p', { class: 'reading-mood' }, mood.emoji && el('span', { class: 'emoji' }, mood.emoji), mood.label)),
+        moods.length > 0 && el('ul', { class: 'reading-moods', 'aria-label': 'Moods' }, moods.map((mood) => el('li', {}, mood.emoji && el('span', { class: 'emoji' }, mood.emoji), mood.label)))),
       day.content.trim() && el('p', { class: 'text' }, day.content),
       day.photos.length > 0 && el('div', { class: `reading-photos${day.photos.length === 1 ? ' single' : ''}` },
         day.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => viewPhotos(app, day.photos, i) },

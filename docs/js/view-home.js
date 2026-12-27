@@ -2,9 +2,10 @@
 import { addDays, format, monthName, shortDate, today } from './dates.js';
 import { hasDiary } from './journal.js';
 import { excerpt, isFiltering, markWords, matches, onThisDay, wordsIn } from './search.js';
-import { connectionLine, el, icon, onceVisible, photoImage, statusText } from './ui.js';
+import { connectionLine, el, icon, iconButton, onceVisible, photoImage, statusText } from './ui.js';
 
 const PAGE = 40;
+const MEMORY_PHOTOS = 4;
 const NO_FILTER = { text: '', mood: '', year: '', photos: false };
 // Remembered while the app is open, so going back returns to the same place.
 let loaded = PAGE;
@@ -16,11 +17,13 @@ export function navBar(app, current) {
   }, icon(name), label);
   return el('nav', { 'aria-label': 'Main' },
     tab('home', 'entries', 'Entries'),
-    tab('calendar', 'calendar', 'Calendar'),
     el('button', { type: 'button', class: 'write', 'aria-label': 'New entry', title: 'New entry', onclick: () => app.go({ view: 'editor', date: today() }) }, icon('plus')),
-    tab('settings', 'settings', 'Settings'),
+    tab('calendar', 'calendar', 'Calendar'),
   );
 }
+
+export const pageHead = (app, title, connection) => el('header', { class: 'page-head' },
+  el('h1', {}, title), iconButton('settings', 'Settings', () => app.go({ view: 'settings' })), connection.el);
 
 export function homeView(app) {
   const { journal } = app;
@@ -65,7 +68,7 @@ export function homeView(app) {
     el('div', { class: 'chips' }, moodSelect, yearSelect, photoToggle));
 
   function updateFilters(days) {
-    const used = new Set(days.map((day) => day.mood_id).filter(Boolean));
+    const used = new Set(days.flatMap((day) => day.moods));
     if (filter.mood) used.add(filter.mood);
     const order = app.moods().map((mood) => mood.mood_id);
     const moods = [...used].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999)).map(app.mood);
@@ -87,7 +90,8 @@ export function homeView(app) {
   const marked = (text, words) => markWords(text, words).map((part) => (part.found ? el('mark', {}, part.text) : part.text));
 
   function dayCard(day, words) {
-    const mood = app.mood(day.mood_id);
+    const moods = app.moodsOf(day);
+    const emoji = moods.map((mood) => mood.emoji).join('');
     const firstLine = day.content.trim().split('\n')[0];
     const title = day.title || firstLine || (day.items.length ? 'Gratitude' : day.photos.length ? 'Photos' : 'No text');
     const rest = day.title ? day.content.trim() : day.content.trim().slice(firstLine.length).trim();
@@ -96,14 +100,14 @@ export function homeView(app) {
     const isIn = (text) => words.some((word) => text.toLocaleLowerCase().includes(word));
     const snippet = excerpt(!rest || (!isIn(rest) && isIn(items)) ? items : rest, words);
     const facts = [
-      mood && mood.label,
+      moods.map((mood) => mood.label).join(', '),
       day.items.length && `${day.items.length} ${day.items.length === 1 ? 'gratitude' : 'gratitudes'}`,
       day.photos.length > 1 && `${day.photos.length} photos`,
     ].filter(Boolean).join(' · ');
     return el('button', { type: 'button', class: 'day', onclick: () => app.openDay(day) },
       el('span', { class: 'day-date' }, el('b', {}, format(day.date, { day: 'numeric' })), format(day.date, { weekday: 'short' })),
       el('span', { class: 'day-text' },
-        el('span', { class: 'day-title' }, mood?.emoji ? `${mood.emoji} ` : '', marked(day.title || !words.length ? title : excerpt(title, words, 10), words)),
+        el('span', { class: 'day-title' }, emoji && `${emoji} `, marked(day.title || !words.length ? title : excerpt(title, words, 10), words)),
         snippet && el('span', { class: 'day-snippet' }, marked(snippet, words)),
         el('span', { class: 'day-facts' },
           day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)), facts),
@@ -136,7 +140,10 @@ export function homeView(app) {
       const text = day.title || day.content.trim().split('\n')[0] || day.items[0] || 'Photos';
       return el('button', { type: 'button', class: 'memory', onclick: () => app.openDay(day) },
         el('span', { class: 'memory-years' }, years === 1 ? '1 year ago' : `${years} years ago`),
-        el('span', { class: 'memory-title' }, `${app.mood(day.mood_id)?.emoji ?? ''} ${text}`.trim()));
+        el('span', { class: 'memory-title' }, `${app.moodsOf(day).map((mood) => mood.emoji).join('')} ${text}`.trim()),
+        day.photos.length > 0 && el('span', { class: 'memory-photos' },
+          day.photos.slice(0, MEMORY_PHOTOS).map((photo, i) => el('span', { class: 'memory-photo' }, photoImage(app, photo, 'thumb', ''),
+            i === MEMORY_PHOTOS - 1 && day.photos.length > MEMORY_PHOTOS && el('span', { class: 'memory-more' }, `+${day.photos.length - MEMORY_PHOTOS}`)))));
     }));
   }
 
@@ -178,7 +185,7 @@ export function homeView(app) {
 
   update();
   return {
-    el: el('div', { class: 'page' }, el('header', { class: 'page-head' }, el('h1', {}, 'My Diary'), connection.el),
+    el: el('div', { class: 'page' }, pageHead(app, 'My Diary', connection),
       el('main', {}, reminder, filters, memories, results, list), navBar(app, 'home')),
     update,
     destroy: () => clearTimeout(typing),

@@ -1,5 +1,4 @@
-import { ask, connectionLine, el } from './ui.js';
-import { navBar } from './view-home.js';
+import { ask, connectionLine, el, iconButton } from './ui.js';
 import { checkNewPin, pinInput } from './view-lock.js';
 
 export function settingsView(app) {
@@ -50,15 +49,14 @@ export function settingsView(app) {
   update();
   return {
     el: el('div', { class: 'page' },
-      el('header', { class: 'page-head' }, el('h1', {}, 'Settings'), connection.el),
+      el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back), el('h1', {}, 'Settings'), connection.el),
       el('main', { class: 'settings' },
         el('section', {}, el('h2', {}, 'Google account'), el('p', {}, app.email), links),
         el('section', {}, el('h2', {}, 'PIN'), form, message),
         el('section', {}, el('h2', {}, 'This device'),
           el('button', { type: 'button', class: 'quiet', onclick: app.lock }, 'Lock now'),
           el('button', { type: 'button', class: 'quiet danger-text', onclick: signOut }, 'Sign out')),
-      ),
-      navBar(app, 'settings')),
+      )),
     update,
   };
 }

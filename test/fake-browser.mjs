@@ -32,7 +32,7 @@ window.fake = {
   async seed(years = 6) {
     const [sheet] = Object.values(google.state.sheets);
     const rows = (title) => sheet.find((tab) => tab.title === title).rows;
-    const moods = ['calm', 'grateful', 'tired', '', 'excited', 'stressed'];
+    const moods = ['calm', 'grateful,calm', 'tired', '', 'excited,loved,proud', 'stressed'];
     const stamp = '2020-01-01T00:00:00.000Z';
     const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
     const context = canvas.getContext('2d');
@@ -46,7 +46,8 @@ window.fake = {
     for (let i = 2; i < years * 365; i++) {
       if (i % 11 === 0) continue;
       const date = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
-      const photos = i % 5 ? [] : Array.from({ length: (i % 4) + 1 }, (_, n) => picture(i + n));
+      const isMemory = i % 365 < 2;
+      const photos = i % 5 && !isMemory ? [] : Array.from({ length: (i % 6) + 1 }, (_, n) => picture(i + n));
       const text = `Made-up text for day ${i}. ${'Walked, ate and rested. '.repeat(i % 40)}${i % 50 ? '' : 'Saw a lighthouse at the end.'}`;
       rows('Entries').push([`seed-e${i}`, date, i % 4 ? `Made-up day ${i}` : '', text, moods[i % 6], JSON.stringify(photos), stamp, stamp, 'app', '', '', '']);
       if (i % 3 === 0) rows('Gratitude').push([`seed-g${i}`, date, JSON.stringify(['good food', `friend number ${i}`]), '', stamp, stamp, 'app', '', '']);

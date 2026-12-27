@@ -71,3 +71,14 @@ test('only the same Google account may reset the PIN', async () => {
   assert.equal(await vault.isSameAccount(ACCOUNT.id), true);
   assert.equal(await vault.isSameAccount('account-2'), false);
 });
+
+test('the number of digits is remembered so the PIN can unlock by itself', async () => {
+  const { db, vault, make } = await setup();
+  assert.equal(await make().pinLength(), 6);
+  await vault.changePin(PIN, '13579135');
+  assert.equal(await make().pinLength(), 8);
+  await db.delete('meta', 'pinLength'); // a device set up before this existed
+  assert.equal(await make().pinLength(), 0);
+  await make().unlock('13579135');
+  assert.equal(await make().pinLength(), 8);
+});

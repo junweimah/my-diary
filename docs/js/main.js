@@ -141,6 +141,7 @@ const app = {
       : STARTER_MOODS.map(([mood_id, emoji, label], i) => ({ mood_id, emoji, label, sort_order: String(i), active: 'yes' }));
     return rows.filter((mood) => mood.active !== 'no').sort((a, b) => a.sort_order - b.sort_order);
   },
+  moodsOf: (day) => day.moods.map(app.mood),
   mood: (id) => (id ? journal.moods.find((mood) => mood.mood_id === id) ?? app.moods().find((mood) => mood.mood_id === id)
     ?? { mood_id: id, emoji: '', label: id } : null),
 
@@ -240,8 +241,8 @@ if (window.top !== window.self) {
   // Refuse to run inside another website's page.
   document.body.replaceChildren('Open this app in its own tab.');
 } else {
-  prepareGoogle().catch(() => {}); // loaded early so the Unlock tap can open Google's window at once
-  show(await vault.isSetUp() ? lockView(app) : setupView(app));
+  prepareGoogle().catch(() => {}); // loaded early so the last PIN digit can open Google's window at once
+  show(await vault.isSetUp() ? await lockView(app) : setupView(app));
   const isLocal = location.hostname === 'localhost';
   if ('serviceWorker' in navigator && (!isLocal || location.search.includes('sw'))) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

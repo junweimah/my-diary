@@ -27,6 +27,7 @@ export function createVault({ db, now = Date.now, iterations }) {
       const salt = crypto.randomUUID();
       await db.put('meta', 'account', { salt, hash: await fingerprint(account.id, salt) });
       await write('profile', { email: account.email });
+      await db.put('meta', 'pinLength', pin.length);
       await db.put('meta', 'lock', created.lock);
     },
 
@@ -41,14 +42,21 @@ export function createVault({ db, now = Date.now, iterations }) {
       key = await openLock(await db.get('meta', 'lock'), pin);
       if (!key) return { ok: false, waitMs: delay };
       await db.delete('meta', 'attempts');
+      await db.put('meta', 'pinLength', pin.length);
       return { ok: true };
     },
 
+    // How many digits to wait for before checking the PIN. Unknown (0) on devices
+    // set up before this was added, until the next unlock.
+    pinLength: async () => (await db.get('meta', 'pinLength')) ?? 0,
     waitMs: async () => Math.max(0, ((await db.get('meta', 'attempts'))?.until ?? 0) - now()),
 
     async changePin(oldPin, newPin) {
       const lock = await changeLock(await db.get('meta', 'lock'), oldPin, newPin);
-      if (lock) await db.put('meta', 'lock', lock);
+      if (lock) {
+        await db.put('meta', 'lock', lock);
+        await db.put('meta', 'pinLength', newPin.length);
+      }
       return Boolean(lock);
     },
 

@@ -20,12 +20,13 @@ test('formulas, emoji, Chinese text, line breaks and long text survive', async (
   const google = createFakeGoogle();
   const { journal } = await device(google);
   const content = `=SUM(A1:A9)\n\n今天很好 🙂👨‍👩‍👧\n${'long text '.repeat(4900)}`;
-  await write(journal, DAY, { title: '=1+1', content, items: ['  +good food ', '', '谢谢'], mood_id: 'calm' });
+  await write(journal, DAY, { title: '=1+1', content, items: ['  +good food ', '', '谢谢'], moods: ['tired', 'calm'] });
   const other = (await device(google)).journal.open(DAY);
   assert.equal(other.title, '=1+1');
   assert.equal(other.content, content);
   assert.deepEqual(other.items, ['+good food', '谢谢']);
-  assert.equal(other.mood_id, 'calm');
+  assert.deepEqual(other.moods, ['tired', 'calm']);
+  assert.equal(google.tab('Entries')[0].mood_id, 'tired,calm');
 });
 
 test('text over the cell limit is refused with a warning and never cut', async () => {
@@ -268,4 +269,20 @@ test('saving leaves the open page alone, but another device\'s change updates it
   await phone.journal.sync();
   assert.equal(doc.refreshed, 1);
   assert.equal(doc.content, 'two');
+});
+
+test('entries and drafts made when a day had one mood still work', async () => {
+  const google = createFakeGoogle();
+  const phone = await device(google);
+  await write(phone.journal, DAY, { moods: ['calm'] });
+  assert.equal(google.tab('Entries')[0].mood_id, 'calm');
+  const { moods, ...old } = phone.journal.open('2026-12-14');
+  await phone.vault.saveDoc({ ...old, status: 'draft', content: 'older draft', mood_id: 'proud' });
+  const reopened = await device(google, { db: phone.db });
+  const doc = reopened.journal.open('2026-12-14');
+  assert.deepEqual([doc.content, doc.moods], ['older draft', ['proud']]);
+  const saved = reopened.journal.open(DAY);
+  reopened.journal.edit(saved, { moods: [...saved.moods, 'loved'] });
+  await reopened.journal.save(saved);
+  assert.equal(google.tab('Entries')[0].mood_id, 'calm,loved');
 });

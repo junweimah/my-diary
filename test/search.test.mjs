@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addMonths, excerpt, isFiltering, markWords, matches, monthGrid, onThisDay } from '../docs/js/search.js';
 
 const NONE = { text: '', mood: '', year: '', photos: false };
-const day = (changes) => ({ date: '2026-12-13', title: '', content: '', mood_id: '', photos: [], items: [], ...changes });
+const day = (changes) => ({ date: '2026-12-13', title: '', content: '', moods: [], photos: [], items: [], ...changes });
 
 test('search looks in title, text and gratitudes, ignoring capitals', () => {
   const entry = day({ title: 'Beach Day', content: '今天很好', items: ['good noodles'] });
@@ -12,10 +12,10 @@ test('search looks in title, text and gratitudes, ignoring capitals', () => {
 });
 
 test('filters combine', () => {
-  const entry = day({ mood_id: 'calm', photos: [{}] });
+  const entry = day({ moods: ['tired', 'calm'], photos: [{}] });
   assert.ok(matches(entry, { text: '', mood: 'calm', year: '2026', photos: true }));
   assert.ok(!matches(entry, { ...NONE, year: '2025' }));
-  assert.ok(!matches(entry, { ...NONE, mood: 'tired' }));
+  assert.ok(!matches(entry, { ...NONE, mood: 'proud' }));
   assert.ok(!matches(day({}), { ...NONE, photos: true }));
   assert.equal(isFiltering(NONE), false);
   assert.equal(isFiltering({ ...NONE, text: '  ' }), false);
