@@ -1,0 +1,87 @@
+// One month at a time: mood and photo marker for each day, with gaps visible.
+import { format, longDate, monthName, today } from './dates.js';
+import { hasDiary } from './journal.js';
+import { addMonths, monthGrid } from './search.js';
+import { connectionLine, el, icon, iconButton } from './ui.js';
+import { navBar } from './view-home.js';
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+let month = null; // remembered, so going back returns to the same month
+
+export function calendarView(app) {
+  const { journal } = app;
+  const connection = connectionLine(app);
+  const heading = el('h2', { class: 'month-name', 'aria-live': 'polite' });
+  const grid = el('div', { class: 'calendar' });
+  const summary = el('p', { class: 'hint' });
+  const picker = el('input', { type: 'month', tabIndex: -1, 'aria-hidden': 'true', onchange: () => picker.value && showMonth(picker.value) });
+  const next = iconButton('next', 'Next month', () => showMonth(addMonths(month, 1)));
+  const thisMonth = el('button', { type: 'button', class: 'chip', onclick: () => showMonth(today().slice(0, 7)) }, 'This month');
+  let shown = '';
+
+  month ??= today().slice(0, 7);
+  function showMonth(value) {
+    month = value > today().slice(0, 7) ? today().slice(0, 7) : value;
+    update();
+  }
+
+  function cell(date, items, firstDate) {
+    const now = today();
+    const number = format(date, { day: 'numeric' });
+    if (date > now) return el('span', { class: 'cell future' }, number);
+    const [first] = items;
+    if (!first) {
+      const isGap = firstDate && date > firstDate && date < now;
+      return el('button', {
+        type: 'button', class: `cell ${isGap ? 'gap' : 'blank'}`, 'aria-current': date === now ? 'date' : null,
+        'aria-label': `${longDate(date)}, nothing written. Write an entry`, onclick: () => app.go({ view: 'editor', date }),
+      }, number);
+    }
+    const mood = app.mood(items.find((item) => item.mood_id)?.mood_id);
+    const hasPhotos = items.some((item) => item.photos.length);
+    const about = [longDate(date), mood?.label, hasPhotos && 'has photos', items.length > 1 && `${items.length} entries`, first.title].filter(Boolean);
+    return el('button', {
+      type: 'button', class: 'cell written', 'aria-current': date === now ? 'date' : null, 'aria-label': about.join(', '), title: first.title, onclick: () => app.openDay(first),
+    }, number, el('span', { class: 'emoji', 'aria-hidden': 'true' }, mood?.emoji || (mood ? '•' : '')),
+    el('span', { class: 'marks', 'aria-hidden': 'true' }, hasPhotos && icon('photo'), items.length > 1 && `×${items.length}`));
+  }
+
+  function update() {
+    connection.update();
+    const all = journal.listDays();
+    const days = all.filter((day) => day.date.startsWith(month));
+    const firstDate = all.at(-1)?.date;
+    const state = JSON.stringify([month, today(), firstDate, days, journal.moods]);
+    if (state === shown) return;
+    shown = state;
+
+    heading.textContent = monthName(`${month}-01`);
+    picker.value = month;
+    picker.max = today().slice(0, 7);
+    next.disabled = month >= today().slice(0, 7);
+    thisMonth.hidden = next.disabled;
+    const byDate = Map.groupBy(days, (day) => day.date);
+    const dates = monthGrid(month);
+    grid.replaceChildren(
+      ...WEEKDAYS.map((name) => el('span', { class: 'weekday', 'aria-hidden': 'true' }, name)),
+      ...dates.map((date) => (date ? cell(date, byDate.get(date) ?? [], firstDate) : el('span'))),
+    );
+    const written = new Set(days.filter(hasDiary).map((day) => day.date)).size;
+    const gaps = grid.querySelectorAll('.gap').length;
+    summary.textContent = [`${written} ${written === 1 ? 'day' : 'days'} written`, gaps && `${gaps} empty. Tap an empty day to write it.`].filter(Boolean).join(' · ');
+  }
+
+  update();
+  return {
+    el: el('div', { class: 'page' },
+      el('header', { class: 'page-head' }, el('h1', {}, 'Calendar'), connection.el),
+      el('main', {},
+        el('div', { class: 'month-bar' },
+          iconButton('back', 'Previous month', () => showMonth(addMonths(month, -1))),
+          el('div', { class: 'date-pick' }, el('button', { type: 'button', class: 'month-button', title: 'Choose a month', onclick: () => picker.showPicker() }, heading), picker),
+          next),
+        grid, summary, thisMonth),
+      navBar(app, 'calendar')),
+    update,
+  };
+}

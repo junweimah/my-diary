@@ -2,11 +2,14 @@
 
 A private diary and gratitude web app for one person. It is a static website with no server of its own. Everything you write goes to your own Google Drive.
 
-**Status:** phase 2 of 5. Daily writing works. Calendar and search, importing old entries, and export come next.
+**Status:** phase 3 of 5. Writing, reading, calendar and search work. Importing old entries and export come next.
 
 ## Using it
 
-- The app opens on your list of entries. Tap **+** to write, or tap an entry to change it.
+- The app opens on your list of entries. Tap **+** to write, or tap an entry to read it. Use the arrows to move between entries, and **Edit** to change one.
+- Search looks in titles, text and gratitudes. You can also filter by mood, year, or entries with photos.
+- **On this day** shows what you wrote on the same date in past years.
+- **Calendar** shows the mood for each day, and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
 - Pick the date at the top. If yesterday is empty, the app reminds you.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
@@ -34,7 +37,7 @@ In Google Drive, in a folder called **My Diary App**: a Sheet called **My Diary*
 
 There is nothing to install. You only need [Node.js](https://nodejs.org).
 
-- `npm start` runs the app at http://localhost:5178 with a pretend Google, so nothing real is touched.
+- `npm start` runs the app at http://localhost:5178 with a pretend Google, so nothing real is touched. After signing in, run `fake.seed()` in the browser console and reload to get six years of made-up entries.
 - `npm test` runs the tests.
 - `npm run build:sw` updates `docs/sw.js`. Run it after changing anything in `docs/`.
 - `docs/` is the website, and the only folder GitHub Pages publishes. `private/` is never committed.

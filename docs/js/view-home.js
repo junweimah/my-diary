@@ -1,10 +1,14 @@
-// The list of past entries, and the button to write a new one.
+// The list of past entries, with search, filters and "On this day".
 import { addDays, format, monthName, shortDate, today } from './dates.js';
 import { hasDiary } from './journal.js';
+import { excerpt, isFiltering, markWords, matches, onThisDay, wordsIn } from './search.js';
 import { connectionLine, el, icon, onceVisible, photoImage, statusText } from './ui.js';
 
 const PAGE = 40;
-let loaded = PAGE; // remembered so going back returns to the same place in a long list
+const NO_FILTER = { text: '', mood: '', year: '', photos: false };
+// Remembered while the app is open, so going back returns to the same place.
+let loaded = PAGE;
+let filter = { ...NO_FILTER };
 
 export function navBar(app, current) {
   const tab = (view, name, label) => el('button', {
@@ -12,6 +16,7 @@ export function navBar(app, current) {
   }, icon(name), label);
   return el('nav', { 'aria-label': 'Main' },
     tab('home', 'entries', 'Entries'),
+    tab('calendar', 'calendar', 'Calendar'),
     el('button', { type: 'button', class: 'write', 'aria-label': 'New entry', title: 'New entry', onclick: () => app.go({ view: 'editor', date: today() }) }, icon('plus')),
     tab('settings', 'settings', 'Settings'),
   );
@@ -21,25 +26,85 @@ export function homeView(app) {
   const { journal } = app;
   const connection = connectionLine(app);
   const reminder = el('div', { class: 'reminder' });
+  const memories = el('section', { class: 'memories' });
   const list = el('div', { class: 'days' });
+  const count = el('p', { class: 'hint', role: 'status' });
+  const results = el('div', { class: 'results' }, count);
   let shown = '';
+  let typing;
 
-  function dayCard(day) {
+  // ---- search and filters ----
+
+  function setFilter(changes) {
+    filter = { ...filter, ...changes };
+    loaded = PAGE;
+    update();
+  }
+  const searchBox = el('input', {
+    type: 'search', placeholder: 'Search your diary', 'aria-label': 'Search your diary', value: filter.text, autocomplete: 'off', enterKeyHint: 'search',
+    oninput() {
+      clearTimeout(typing);
+      typing = setTimeout(() => setFilter({ text: searchBox.value }), 150);
+    },
+    onkeydown: (event) => event.key === 'Enter' && searchBox.blur(), // closes the phone's keyboard
+  });
+  const moodSelect = el('select', { 'aria-label': 'Mood', onchange: () => setFilter({ mood: moodSelect.value }) });
+  const yearSelect = el('select', { 'aria-label': 'Year', onchange: () => setFilter({ year: yearSelect.value }) });
+  const photoToggle = el('button', { type: 'button', class: 'chip', onclick: () => setFilter({ photos: !filter.photos }) }, 'Has photos');
+  const clear = el('button', {
+    type: 'button', class: 'link',
+    onclick() {
+      clearTimeout(typing);
+      searchBox.value = '';
+      setFilter(NO_FILTER);
+    },
+  }, 'Clear');
+  results.append(clear);
+  const filters = el('div', { class: 'filters', role: 'search' },
+    el('label', { class: 'search' }, icon('search'), searchBox),
+    el('div', { class: 'chips' }, moodSelect, yearSelect, photoToggle));
+
+  function updateFilters(days) {
+    const used = new Set(days.map((day) => day.mood_id).filter(Boolean));
+    if (filter.mood) used.add(filter.mood);
+    const order = app.moods().map((mood) => mood.mood_id);
+    const moods = [...used].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999)).map(app.mood);
+    const years = [...new Set(days.map((day) => day.date.slice(0, 4)))].sort().reverse();
+    if (filter.year && !years.includes(filter.year)) years.push(filter.year);
+    const fill = (select, first, options, value) => {
+      select.replaceChildren(el('option', { value: '' }, first), ...options.map(([id, label]) => el('option', { value: id }, label)));
+      select.value = value;
+      select.classList.toggle('on', Boolean(value));
+    };
+    fill(moodSelect, 'Any mood', moods.map((mood) => [mood.mood_id, `${mood.emoji} ${mood.label}`.trim()]), filter.mood);
+    fill(yearSelect, 'Any year', years.map((year) => [year, year]), filter.year);
+    photoToggle.setAttribute('aria-pressed', String(filter.photos));
+    filters.hidden = !days.length;
+  }
+
+  // ---- the list ----
+
+  const marked = (text, words) => markWords(text, words).map((part) => (part.found ? el('mark', {}, part.text) : part.text));
+
+  function dayCard(day, words) {
     const mood = app.mood(day.mood_id);
     const firstLine = day.content.trim().split('\n')[0];
     const title = day.title || firstLine || (day.items.length ? 'Gratitude' : day.photos.length ? 'Photos' : 'No text');
     const rest = day.title ? day.content.trim() : day.content.trim().slice(firstLine.length).trim();
-    const snippet = (rest || day.items.join(' · ')).slice(0, 240);
+    const items = day.items.join(' · ');
+    // While searching, show the text that contains the match.
+    const isIn = (text) => words.some((word) => text.toLocaleLowerCase().includes(word));
+    const snippet = excerpt(!rest || (!isIn(rest) && isIn(items)) ? items : rest, words);
     const facts = [
       mood && mood.label,
       day.items.length && `${day.items.length} ${day.items.length === 1 ? 'gratitude' : 'gratitudes'}`,
       day.photos.length > 1 && `${day.photos.length} photos`,
     ].filter(Boolean).join(' · ');
-    return el('button', { type: 'button', class: 'day', onclick: () => app.go({ view: 'editor', date: day.date, entryId: day.entryId }) },
+    return el('button', { type: 'button', class: 'day', onclick: () => app.openDay(day) },
       el('span', { class: 'day-date' }, el('b', {}, format(day.date, { day: 'numeric' })), format(day.date, { weekday: 'short' })),
       el('span', { class: 'day-text' },
-        el('span', { class: 'day-title' }, mood?.emoji ? `${mood.emoji} ` : '', title),
-        snippet && el('span', { class: 'day-snippet' }, snippet),
+        el('span', { class: 'day-title' }, mood?.emoji ? `${mood.emoji} ` : '', marked(day.title || !words.length ? title : excerpt(title, words, 10), words)),
+        snippet && el('span', { class: 'day-snippet' }, marked(snippet, words)),
         el('span', { class: 'day-facts' },
           day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)), facts),
       ),
@@ -47,37 +112,57 @@ export function homeView(app) {
     );
   }
 
-  function showDays(days, start, end, lastMonth) {
+  function showDays(days, start, end, lastMonth, words) {
     let month = lastMonth;
     for (const day of days.slice(start, end)) {
       if (day.date.slice(0, 7) !== month) {
         month = day.date.slice(0, 7);
         list.append(el('h2', {}, monthName(day.date)));
       }
-      list.append(dayCard(day));
+      list.append(dayCard(day, words));
     }
     loaded = Math.max(end, PAGE);
     if (end < days.length) {
       const more = el('div', { class: 'more' });
       list.append(more);
-      onceVisible(more, () => { more.remove(); showDays(days, end, end + PAGE, month); });
+      onceVisible(more, () => { more.remove(); showDays(days, end, end + PAGE, month, words); });
     }
+  }
+
+  function showMemories(days, now) {
+    const found = onThisDay(days, now);
+    memories.hidden = !found.length;
+    memories.replaceChildren(el('h2', {}, 'On this day'), ...found.map(({ day, years }) => {
+      const text = day.title || day.content.trim().split('\n')[0] || day.items[0] || 'Photos';
+      return el('button', { type: 'button', class: 'memory', onclick: () => app.openDay(day) },
+        el('span', { class: 'memory-years' }, years === 1 ? '1 year ago' : `${years} years ago`),
+        el('span', { class: 'memory-title' }, `${app.mood(day.mood_id)?.emoji ?? ''} ${text}`.trim()));
+    }));
   }
 
   function update() {
     connection.update();
     const days = journal.listDays();
-    const state = JSON.stringify([today(), journal.isLoaded, journal.unreadable, journal.moods, days]);
+    const now = today();
+    const state = JSON.stringify([now, filter, journal.isLoaded, journal.unreadable, journal.moods, days]);
     if (state === shown) return;
     shown = state;
+    updateFilters(days);
 
-    const yesterday = addDays(today(), -1);
+    const isSearching = isFiltering(filter);
+    const yesterday = addDays(now, -1);
     const isMissing = days.length > 0 && !days.some((day) => day.date === yesterday && hasDiary(day));
-    reminder.hidden = !isMissing;
     reminder.replaceChildren(
       el('span', {}, `Nothing written for yesterday, ${shortDate(yesterday)}.`),
       el('button', { type: 'button', class: 'small', onclick: () => app.go({ view: 'editor', date: yesterday }) }, 'Write it'),
     );
+    showMemories(days, now);
+    reminder.hidden = isSearching || !isMissing;
+    if (isSearching) memories.hidden = true;
+
+    const found = isSearching ? days.filter((day) => matches(day, filter)) : days;
+    results.hidden = !isSearching;
+    count.textContent = found.length ? `${found.length.toLocaleString('en')} ${found.length === 1 ? 'day' : 'days'} found` : 'Nothing found. Try fewer words or clear a filter.';
 
     list.replaceChildren();
     if (journal.unreadable) {
@@ -88,12 +173,14 @@ export function homeView(app) {
         ? 'No entries yet. Tap + to write your first one.'
         : 'Your entries will appear here once you\'re connected to Google.'));
     }
-    showDays(days, 0, loaded, '');
+    showDays(found, 0, loaded, '', isSearching ? wordsIn(filter.text) : []);
   }
 
   update();
   return {
-    el: el('div', { class: 'page' }, el('header', { class: 'page-head' }, el('h1', {}, 'My Diary'), connection.el), el('main', {}, reminder, list), navBar(app, 'home')),
+    el: el('div', { class: 'page' }, el('header', { class: 'page-head' }, el('h1', {}, 'My Diary'), connection.el),
+      el('main', {}, reminder, filters, memories, results, list), navBar(app, 'home')),
     update,
+    destroy: () => clearTimeout(typing),
   };
 }

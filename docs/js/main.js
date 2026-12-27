@@ -7,6 +7,8 @@ import { openDb } from './local-db.js';
 import { createVault } from './vault.js';
 import { STARTER_MOODS } from './moods.js';
 import { homeView } from './view-home.js';
+import { calendarView } from './view-calendar.js';
+import { dayView } from './view-day.js';
 import { editorView } from './view-editor.js';
 import { settingsView } from './view-settings.js';
 import { lockView, setupView } from './view-lock.js';
@@ -56,7 +58,12 @@ function show(next) {
 
 function render(route) {
   if (view?.isHome) homeScroll = window.scrollY;
-  if (route.view === 'editor') show(editorView(app, route));
+  if (route.view === 'day') {
+    const next = dayView(app, route);
+    show(next);
+    if (!next.exists) return history.back(); // deleted since, so skip past it
+  } else if (route.view === 'editor') show(editorView(app, route));
+  else if (route.view === 'calendar') show(calendarView(app));
   else if (route.view === 'settings') show(settingsView(app));
   else show(Object.assign(homeView(app), { isHome: true }));
   window.scrollTo(0, view.isHome ? homeScroll : 0);
@@ -89,6 +96,11 @@ const app = {
     render(route);
   },
   back: () => history.back(),
+  // Finished days open for reading. Anything unfinished opens where you left off.
+  openDay(day) {
+    const isUnfinished = ['draft', 'problem', 'conflict'].includes(day.status);
+    app.go({ view: isUnfinished ? 'editor' : 'day', date: day.date, entryId: day.entryId });
+  },
 
   // Must run soon after a tap, or the browser may block Google's window.
   async connect() {
