@@ -1,0 +1,45 @@
+// Shrinks photos before upload. Drawing onto a canvas applies the photo's
+// rotation and leaves behind all hidden details, such as where it was taken.
+
+const MAX_SIDE = 2048;
+const THUMB_SIDE = 400;
+const KEEPABLE = ['image/jpeg', 'image/png', 'image/webp'];
+// Markers of hidden details (EXIF, XMP, Photoshop, PNG text) in image files.
+const HIDDEN_DETAILS = ['Exif', 'EXIF', 'eXIf', 'XMP ', 'ns.adobe.com', 'Photoshop', 'tEXt', 'iTXt', 'zTXt'];
+
+async function resize(image, maxSide, quality) {
+  const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/webp', quality); });
+  if (!blob) throw new Error('This photo is too large for the browser to process.');
+  return { blob, w: canvas.width, h: canvas.height };
+}
+
+async function hasHiddenDetails(file) {
+  const text = new TextDecoder('latin1').decode(await file.arrayBuffer());
+  return HIDDEN_DETAILS.some((marker) => text.includes(marker));
+}
+
+export async function preparePhoto(file) {
+  let image;
+  try {
+    image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw new Error(`"${file.name}" can't be opened as a photo in this browser.`);
+  }
+  try {
+    const small = await resize(image, MAX_SIDE, 0.8);
+    const { blob: thumb } = await resize(image, THUMB_SIDE, 0.75);
+    // Keep the original only if shrinking didn't help and it carries nothing hidden.
+    const keepOriginal = file.size <= small.blob.size && KEEPABLE.includes(file.type)
+      && small.w === image.width && !(await hasHiddenDetails(file));
+    return { ...small, blob: keepOriginal ? file : small.blob, thumb };
+  } finally {
+    image.close();
+  }
+}

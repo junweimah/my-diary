@@ -1,0 +1,207 @@
+// Where the diary lives in Google Drive: one Sheet plus a Photos folder.
+import { ApiError } from './google-api.js';
+import { isDate } from './dates.js';
+import { STARTER_MOODS } from './moods.js';
+
+export const COLUMNS = {
+  Entries: ['id', 'date', 'title', 'content', 'mood_id', 'photo_ids', 'created_at', 'updated_at', 'source', 'source_id', 'review_status', 'review_note'],
+  Gratitude: ['id', 'date', 'items', 'original_text', 'created_at', 'updated_at', 'source', 'review_status', 'review_note'],
+  Moods: ['mood_id', 'emoji', 'label', 'old_app_code', 'sort_order', 'active'],
+  Settings: ['key', 'value'],
+  ImportLog: ['run_id', 'started_at', 'step', 'item', 'result', 'details'],
+};
+const DATA_VERSION = '1';
+const FOLDER = 'application/vnd.google-apps.folder';
+const SHEET = 'application/vnd.google-apps.spreadsheet';
+
+export class MissingSheetError extends Error {
+  constructor(isTrashed) {
+    super(isTrashed
+      ? 'Your diary Sheet is in Google Drive\'s trash. Open Drive, restore it, then try again.'
+      : 'Your diary Sheet can\'t be found in Google Drive. Nothing has been changed. Check Drive before writing more.');
+    this.name = 'MissingSheetError';
+  }
+}
+
+const columnLetter = (index) => String.fromCharCode(65 + index);
+
+// If someone formats a date cell by hand, Google returns a day number instead of text.
+const cellText = (value, column) => (column === 'date' && typeof value === 'number'
+  ? new Date(Date.UTC(1899, 11, 30 + value)).toISOString().slice(0, 10)
+  : String(value ?? ''));
+
+function toObjects([header = [], ...rows]) {
+  return rows.filter((row) => row.some((cell) => cell !== ''))
+    .map((row) => Object.fromEntries(header.map((name, i) => [name, cellText(row[i], name)])));
+}
+
+function newTabRequests() {
+  const rows = {
+    Moods: STARTER_MOODS.map(([id, emoji, label], i) => [id, emoji, label, '', String(i + 1), 'yes']),
+    Settings: [['data_version', DATA_VERSION]],
+  };
+  return Object.entries(COLUMNS).flatMap(([title, header], index) => {
+    const sheetId = 1001 + index;
+    return [
+      { addSheet: { properties: { sheetId, title, index, gridProperties: { rowCount: 1000, columnCount: 26, frozenRowCount: 1 } } } },
+      { repeatCell: { range: { sheetId }, cell: { userEnteredFormat: { numberFormat: { type: 'TEXT' } } }, fields: 'userEnteredFormat.numberFormat' } },
+      {
+        updateCells: {
+          start: { sheetId, rowIndex: 0, columnIndex: 0 },
+          rows: [header, ...(rows[title] ?? [])].map((row) => ({ values: row.map((stringValue) => ({ userEnteredValue: { stringValue } })) })),
+          fields: 'userEnteredValue',
+        },
+      },
+    ];
+  });
+}
+
+export function createCloud({ api }) {
+  let places = null; // { folder, sheet, photos }
+  let tabs = {};
+  let headers = {};
+  const monthFolders = new Map();
+
+  // `known` holds the IDs this device used before, if any.
+  async function find(tag, knownId) {
+    const [file] = await api.findByTag(tag);
+    if (file) return file.id;
+    if (!knownId) return null;
+    // Drive's search can lag behind, so ask for the known file directly.
+    const known = await api.getFile(knownId).catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+    return known && !known.trashed ? known.id : null;
+  }
+
+  async function connect(known) {
+    const sheetFound = await find('sheet', known?.sheet);
+    if (!sheetFound) {
+      // Never quietly start an empty diary if one existed before.
+      const [trashed] = await api.findByTag('sheet', { includeTrashed: true });
+      if (trashed || known?.sheet) throw new MissingSheetError(Boolean(trashed));
+    }
+    const folder = await find('root', known?.folder)
+      ?? await api.createFile({ name: 'My Diary App', mimeType: FOLDER, tag: 'root' });
+    const photos = await find('photos', known?.photos)
+      ?? await api.createFile({ name: 'Photos', mimeType: FOLDER, tag: 'photos', parent: folder });
+    const sheet = sheetFound
+      ?? await api.createFile({ name: 'My Diary', mimeType: SHEET, tag: 'sheet', parent: folder });
+
+    let current = await api.getTabs(sheet);
+    if (!current.some((tab) => tab.title in COLUMNS)) {
+      // One request, so the tabs are either all there or not there at all.
+      await api.changeSheet(sheet, [
+        ...newTabRequests(), ...current.map((tab) => ({ deleteSheet: { sheetId: tab.id } })),
+      ]);
+      current = await api.getTabs(sheet);
+    }
+    tabs = Object.fromEntries(current.map((tab) => [tab.title, tab.id]));
+    places = { folder, sheet, photos };
+    monthFolders.clear();
+    return places;
+  }
+
+  async function load() {
+    const names = ['Entries', 'Gratitude', 'Moods'];
+    const values = await api.readRanges(places.sheet, names);
+    names.forEach((name, i) => checkHeader(name, values[i][0] ?? []));
+    const [entries, gratitude, moods] = values.map(toObjects);
+    const isReadable = (row) => row.id && isDate(row.date);
+    return {
+      entries: entries.filter(isReadable),
+      gratitude: gratitude.filter(isReadable),
+      moods,
+      unreadable: [...entries, ...gratitude].filter((row) => !isReadable(row)).length,
+    };
+  }
+
+  function checkHeader(tab, header) {
+    const missing = COLUMNS[tab].filter((name) => !header.includes(name));
+    if (missing.length) throw new Error(`The ${tab} tab of your Sheet is missing these columns: ${missing.join(', ')}.`);
+    headers[tab] = header;
+  }
+
+  async function findRow(tab, id) {
+    if (!headers[tab]) checkHeader(tab, (await api.readRanges(places.sheet, [`${tab}!1:1`]))[0][0] ?? []);
+    const range = (name) => {
+      const letter = columnLetter(headers[tab].indexOf(name));
+      return `${tab}!${letter}:${letter}`;
+    };
+    const [[ids = []], [dates = []], [updated = []]] = await api.readRanges(
+      places.sheet, ['id', 'date', 'updated_at'].map(range), 'COLUMNS',
+    );
+    const index = ids.indexOf(id, 1);
+    return {
+      number: index + 1, // 0 when not found
+      updatedAt: cellText(updated[index]),
+      othersOn: (date) => dates.flatMap((cell, i) => (i > 0 && i !== index && cellText(cell, 'date') === date ? [i + 1] : [])),
+    };
+  }
+
+  const rowRange = (tab, number) => `${tab}!A${number}:${columnLetter(headers[tab].length - 1)}${number}`;
+
+  async function readRow(tab, number) {
+    const [[row = []]] = await api.readRanges(places.sheet, [rowRange(tab, number)]);
+    return toObjects([headers[tab], row])[0] ?? null;
+  }
+
+  // `base` is the row as it was when editing began. `mine` lists the updated_at
+  // stamps of this device's own earlier tries, whose replies may have been lost.
+  async function saveRow(tab, row, { base = null, mine = [] } = {}) {
+    const found = await findRow(tab, row.id);
+    if (found.number) {
+      if (found.updatedAt === row.updated_at) return { status: 'saved' };
+      if (found.updatedAt !== base?.updated_at && !mine.includes(found.updatedAt)) {
+        return { status: 'conflict', remote: await readRow(tab, found.number) };
+      }
+      if (base && base.date !== row.date && found.othersOn(row.date).length) return { status: 'date_taken' };
+      // null tells Google to leave a column we don't know about unchanged.
+      await api.writeRow(places.sheet, rowRange(tab, found.number), headers[tab].map((name) => row[name] ?? null));
+      return { status: 'saved' };
+    }
+    if (base) return { status: 'conflict', remote: null };
+    const [other] = found.othersOn(row.date);
+    if (other) return { status: 'conflict', remote: await readRow(tab, other) };
+    await api.appendRow(places.sheet, `${tab}!A1`, headers[tab].map((name) => row[name] ?? ''));
+    return { status: 'saved' };
+  }
+
+  async function deleteRow(tab, id, { base = null, mine = [] } = {}) {
+    const found = await findRow(tab, id);
+    if (!found.number) return { status: 'saved' };
+    if (found.updatedAt !== base?.updated_at && !mine.includes(found.updatedAt)) {
+      return { status: 'conflict', remote: await readRow(tab, found.number) };
+    }
+    await api.changeSheet(places.sheet, [{
+      deleteDimension: { range: { sheetId: tabs[tab], dimension: 'ROWS', startIndex: found.number - 1, endIndex: found.number } },
+    }]);
+    return { status: 'saved' };
+  }
+
+  async function folderFor(tag, name, parent) {
+    if (!monthFolders.has(tag)) {
+      const [existing] = await api.findByTag(tag);
+      monthFolders.set(tag, existing?.id ?? await api.createFile({ name, mimeType: FOLDER, tag, parent }));
+    }
+    return monthFolders.get(tag);
+  }
+
+  async function savePhoto({ id, thumbId, date, blob, thumb }) {
+    const [year, month] = date.split('-');
+    const yearFolder = await folderFor(`photos-${year}`, year, places.photos);
+    const parent = await folderFor(`photos-${year}-${month}`, month, yearFolder);
+    const name = `${date}_${id.slice(-6)}`;
+    const ending = (type) => type.split('/')[1].replace('jpeg', 'jpg');
+    await api.uploadFile({ id, name: `${name}.${ending(blob.type)}`, tag: 'photo', parent, blob });
+    await api.uploadFile({ id: thumbId, name: `${name}_small.${ending(thumb.type)}`, tag: 'thumb', parent, blob: thumb });
+  }
+
+  return {
+    connect, load, saveRow, deleteRow, savePhoto,
+    newFileIds: api.newFileIds,
+    downloadPhoto: api.downloadFile,
+    trashPhoto: api.trashFile,
+  };
+}

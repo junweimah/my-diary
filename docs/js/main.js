@@ -1,141 +1,237 @@
 import { GOOGLE_CLIENT_ID, GOOGLE_SCOPE } from './config.js';
 import { AuthError, createAuth, loadGoogleScript } from './google-auth.js';
-import { ApiError, createApi } from './google-api.js';
+import { ApiError, OfflineError, createApi } from './google-api.js';
+import { createCloud } from './cloud.js';
+import { createJournal } from './journal.js';
+import { openDb } from './local-db.js';
+import { createVault } from './vault.js';
+import { STARTER_MOODS } from './moods.js';
+import { homeView } from './view-home.js';
+import { editorView } from './view-editor.js';
+import { settingsView } from './view-settings.js';
+import { lockView, setupView } from './view-lock.js';
 
-const $ = (id) => document.getElementById(id);
-const signInButton = $('sign-in');
+const LOCK_AFTER_MS = 5 * 60_000;
+const REFRESH_AFTER_MS = 2 * 60_000;
 
 const AUTH_MESSAGES = {
-  script_blocked: 'Google sign-in could not load. Check your internet connection or ad blocker, then try again.',
-  popup_failed_to_open: 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.',
-  popup_closed: 'The Google window closed before sign-in finished. Try again.',
+  script_blocked: 'Google sign-in could not load. Check your internet connection or ad blocker.',
+  popup_failed_to_open: 'Your browser blocked the Google window. Allow pop-ups for this site, or tap Reconnect.',
+  popup_closed: 'The Google window closed before sign-in finished.',
   access_denied: 'Google sign-in was cancelled or not allowed for this account.',
   permission_missing: 'The app needs permission for the Drive files it creates. Try again and allow it.',
-  expired: 'Your Google sign-in has expired. Tap Reconnect.',
+  wrong_account: 'That is a different Google account from the one this diary uses.',
+  expired: 'Your Google sign-in has expired.',
 };
 
-let auth;
-let api;
-let expiryTimer;
+const root = document.getElementById('app');
+const photoUrls = new Map();
+let auth = null;
+let view = null;
+let unlocked = false;
+let hiddenAt = 0;
+let lockTimer;
+let lastSync = 0;
+let homeScroll = 0;
 
-function setStatus(message, isProblem = false) {
-  $('status').textContent = message;
-  $('status').classList.toggle('problem', isProblem);
+// Google's script may not have loaded yet, for example when offline.
+const authNow = {
+  getToken() {
+    if (!auth) throw new AuthError('expired');
+    return auth.getToken();
+  },
+  forget: () => auth?.forget(),
+};
+const hasToken = () => Boolean(auth?.hasToken());
+
+const vault = createVault({ db: await openDb() });
+const api = createApi({ auth: authNow });
+const journal = createJournal({ vault, cloud: createCloud({ api }), hasToken, onChange: () => view?.update?.() });
+
+function show(next) {
+  view?.destroy?.();
+  view = next;
+  root.replaceChildren(next.el);
 }
 
-function describe(error) {
-  if (error instanceof AuthError) return AUTH_MESSAGES[error.code] ?? `Google sign-in failed (${error.message}).`;
-  if (error instanceof ApiError) {
-    return error.isDisabled ? 'Not switched on in Google Cloud' : `Problem (${error.status} ${error.reason})`;
-  }
-  return 'Could not reach Google. Check your internet connection.';
+function render(route) {
+  if (view?.isHome) homeScroll = window.scrollY;
+  if (route.view === 'editor') show(editorView(app, route));
+  else if (route.view === 'settings') show(settingsView(app));
+  else show(Object.assign(homeView(app), { isHome: true }));
+  window.scrollTo(0, view.isHome ? homeScroll : 0);
 }
 
-function showSignIn(label) {
-  clearTimeout(expiryTimer);
-  $('checks').hidden = true;
-  signInButton.textContent = label;
-  signInButton.disabled = false;
-  signInButton.hidden = false;
-}
-
-function showExpired() {
-  showSignIn('Reconnect');
-  setStatus(AUTH_MESSAGES.expired);
-}
-
-// Timers can be paused while a phone sleeps, so this also runs on return.
-function checkExpiry() {
-  if (auth?.expiresAt && Date.now() >= auth.expiresAt) {
-    auth.forget();
-    showExpired();
-  }
-}
-
-async function runCheck(id, check) {
-  const cell = $(id);
-  cell.classList.remove('problem');
-  cell.textContent = 'Checking…';
-  try {
-    cell.textContent = await check();
-    return true;
-  } catch (error) {
-    if (error instanceof AuthError) throw error;
-    cell.textContent = describe(error);
-    cell.classList.add('problem');
-    return false;
-  }
-}
-
-async function showConnection() {
-  signInButton.hidden = true;
-  $('checks').hidden = false;
-  $('check-account').textContent = '…';
-  $('check-expiry').textContent = new Date(auth.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  clearTimeout(expiryTimer);
-  expiryTimer = setTimeout(checkExpiry, auth.expiresAt - Date.now());
-
-  const results = await Promise.all([
-    runCheck('check-drive', async () => {
-      $('check-account').textContent = await api.getAccount();
-      return 'Working';
-    }),
-    runCheck('check-sheets', async () => {
-      await api.checkSheets();
-      return 'Working';
-    }),
-  ]);
-  if ($('checks').hidden) return; // signed out while checking
-  const allWorking = results.every(Boolean);
-  setStatus(allWorking ? 'You are signed in and everything works.' : 'You are signed in, but something needs fixing.', !allWorking);
-}
-
-async function start() {
-  signInButton.hidden = true;
-  setStatus('Loading…');
-  try {
-    const oauth2 = await loadGoogleScript();
+let preparing = null;
+function prepareGoogle() {
+  preparing ??= loadGoogleScript().then((oauth2) => {
     auth = createAuth({ oauth2, clientId: GOOGLE_CLIENT_ID, scope: GOOGLE_SCOPE });
-    api = createApi({ auth });
-    showSignIn('Sign in with Google');
-    setStatus('Private diary. Sign in to open it.');
-  } catch (error) {
-    showSignIn('Try again');
-    setStatus(describe(error), true);
-  }
+  }).catch((error) => {
+    preparing = null; // so the next tap tries again
+    throw error;
+  });
+  return preparing;
 }
 
-signInButton.addEventListener('click', async () => {
-  if (!auth) return start();
-  // The button stays usable: if the Google window gets lost, tapping again reopens it.
-  const signingIn = auth.signIn();
-  setStatus('Waiting for Google…');
-  try {
-    await signingIn;
-    await showConnection();
-  } catch (error) {
-    if (error.code === 'replaced') return;
-    if (error.code === 'expired') return showExpired();
-    setStatus(describe(error), true);
-  }
-});
+const app = {
+  vault, journal, authMessage: '', email: '', places: null,
 
-$('sign-out').addEventListener('click', () => {
-  auth.forget();
-  $('check-account').textContent = '';
-  showSignIn('Sign in with Google');
-  setStatus('Signed out of this app on this device.');
+  describe(error) {
+    if (error instanceof AuthError) return AUTH_MESSAGES[error.code] ?? `Google sign-in failed (${error.message}).`;
+    if (error instanceof ApiError && error.isDisabled) return 'Google Drive is not switched on in Google Cloud.';
+    if (error instanceof OfflineError) return 'Could not reach Google. Check your internet connection.';
+    return error.message;
+  },
+
+  // Screens are kept in the browser's history so the phone's Back button works.
+  go(route, { replace = false } = {}) {
+    history[replace ? 'replaceState' : 'pushState'](route, '');
+    render(route);
+  },
+  back: () => history.back(),
+
+  // Must run soon after a tap, or the browser may block Google's window.
+  async connect() {
+    app.authMessage = '';
+    try {
+      await prepareGoogle();
+      if (!auth.hasToken()) {
+        await auth.signIn({ hint: app.email });
+        if (!(await vault.isSameAccount((await api.getAccount()).id))) {
+          auth.forget();
+          throw new AuthError('wrong_account');
+        }
+      }
+      await app.sync();
+    } catch (error) {
+      if (error.code === 'replaced') return;
+      app.authMessage = navigator.onLine ? app.describe(error) : '';
+      view?.update?.();
+    }
+  },
+  async sync() {
+    lastSync = Date.now();
+    await journal.sync();
+    app.places ??= await vault.loadPlaces();
+    view?.update?.();
+  },
+  async save(doc) {
+    await journal.save(doc);
+    if (!hasToken() && doc.status === 'queued' && navigator.onLine) await app.connect();
+  },
+  async remove(doc) {
+    await journal.remove(doc);
+    if (!hasToken() && doc.status === 'delete' && navigator.onLine) await app.connect();
+  },
+
+  moods() {
+    const rows = journal.moods.length ? journal.moods
+      : STARTER_MOODS.map(([mood_id, emoji, label], i) => ({ mood_id, emoji, label, sort_order: String(i), active: 'yes' }));
+    return rows.filter((mood) => mood.active !== 'no').sort((a, b) => a.sort_order - b.sort_order);
+  },
+  mood: (id) => (id ? journal.moods.find((mood) => mood.mood_id === id) ?? app.moods().find((mood) => mood.mood_id === id)
+    ?? { mood_id: id, emoji: '', label: id } : null),
+
+  photoUrl(photo, size) {
+    const key = `${size} ${photo.id ?? photo.local}`;
+    if (!photoUrls.has(key)) {
+      const loading = journal.photoBlob(photo, size).then((blob) => URL.createObjectURL(blob));
+      loading.catch(() => photoUrls.delete(key));
+      photoUrls.set(key, loading);
+    }
+    return photoUrls.get(key);
+  },
+
+  // ---- opening and locking ----
+
+  async unlock(pin) {
+    const result = await vault.unlock(pin);
+    if (result.ok) await enter();
+    return result;
+  },
+  async forgotPin() {
+    show(setupView(app, { reset: true, unsynced: await vault.countUnsynced() }));
+  },
+  async signInForSetup(reset) {
+    await prepareGoogle();
+    await auth.signIn();
+    const account = await api.getAccount();
+    if (reset && !(await vault.isSameAccount(account.id))) {
+      auth.forget();
+      throw new AuthError('wrong_account');
+    }
+    return account;
+  },
+  async finishSetup(pin, account) {
+    await vault.setUp(pin, account);
+    navigator.storage?.persist?.(); // asks the browser not to clear drafts to free space
+    await enter();
+  },
+  // Reloading is the surest way to clear the diary, key and token from memory.
+  async lock() {
+    unlocked = false;
+    document.body.hidden = true;
+    await journal.flush().catch(() => {});
+    location.reload();
+  },
+  async signOut() {
+    unlocked = false;
+    document.body.hidden = true;
+    authNow.forget();
+    await vault.wipe();
+    location.reload();
+  },
+};
+
+async function enter() {
+  // Only one tab may use the diary at a time. The newest wins and older ones lock.
+  navigator.locks?.request('mydiary-open', { steal: true }, () => new Promise(() => {})).catch(() => app.lock());
+  await journal.start();
+  app.email = (await vault.loadProfile()).email;
+  app.places = await vault.loadPlaces();
+  unlocked = true;
+  history.replaceState({ view: 'home' }, '');
+  render({ view: 'home' });
+  app.connect();
+  vault.trimPhotos().catch(() => {});
+}
+
+window.addEventListener('popstate', (event) => {
+  if (!unlocked) return;
+  document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
+  render(event.state ?? { view: 'home' });
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkExpiry();
+  if (!unlocked) return;
+  clearTimeout(lockTimer);
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    journal.flush();
+    lockTimer = setTimeout(app.lock, LOCK_AFTER_MS);
+  } else if (Date.now() - hiddenAt >= LOCK_AFTER_MS) {
+    app.lock();
+  } else if (hasToken() && Date.now() - lastSync > REFRESH_AFTER_MS) {
+    app.sync();
+  } else {
+    view?.update?.();
+  }
 });
+
+window.addEventListener('online', () => { if (unlocked && hasToken()) app.sync(); });
+
+setInterval(() => {
+  if (unlocked && !hasToken() && journal.connection.state === 'ok') journal.setSignedOut();
+}, 30_000);
 
 if (window.top !== window.self) {
   // Refuse to run inside another website's page.
   document.body.replaceChildren('Open this app in its own tab.');
-} else if (!GOOGLE_CLIENT_ID) {
-  setStatus('Setup is not finished: the Google client ID has not been added yet.');
 } else {
-  start();
+  prepareGoogle().catch(() => {}); // loaded early so the Unlock tap can open Google's window at once
+  show(await vault.isSetUp() ? lockView(app) : setupView(app));
+  const isLocal = location.hostname === 'localhost';
+  if ('serviceWorker' in navigator && (!isLocal || location.search.includes('sw'))) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  }
 }

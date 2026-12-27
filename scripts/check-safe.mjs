@@ -11,7 +11,7 @@ const ALLOWED_PATHS = [
   /^(README|SETUP)\.md$/,
   /^(\.gitignore|\.gitattributes|package\.json)$/,
   /^\.githooks\/(pre-commit|commit-msg|pre-push)$/,
-  /^scripts\/[\w.-]+\.mjs$/,
+  /^scripts\/[\w.-]+\.m?js$/,
   /^docs\/\.nojekyll$/,
   /^docs\/([\w-]+\/)*[\w.-]+\.(html|css|js|svg|webmanifest)$/,
   /^docs\/icons\/[\w.-]+\.png$/,

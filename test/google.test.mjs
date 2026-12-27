@@ -66,9 +66,8 @@ test('a 401 from Google drops the token', async () => {
   assert.throws(() => auth.getToken(), { code: 'expired' });
 });
 
-test('tells "Sheets is on" apart from "Sheets is switched off"', async () => {
+test('recognises an API that is not switched on', async () => {
   const auth = { getToken: () => 'token' };
-  await createApi({ auth, fetch: reply(404, { error: { status: 'NOT_FOUND' } }) }).checkSheets();
   const off = { error: { status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED' }] } };
-  await assert.rejects(createApi({ auth, fetch: reply(403, off) }).checkSheets(), { isDisabled: true });
+  await assert.rejects(createApi({ auth, fetch: reply(403, off) }).getTabs('sheet'), { isDisabled: true });
 });

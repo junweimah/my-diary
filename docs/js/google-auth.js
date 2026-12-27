@@ -13,6 +13,7 @@ export class AuthError extends Error {
 }
 
 export function loadGoogleScript() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = SCRIPT_URL;
@@ -31,14 +32,15 @@ export function createAuth({ oauth2, clientId, scope, now = Date.now }) {
   let expiresAt = 0;
   let attempt = 0;
 
-  // Call this directly from a tap or click, or the browser may block the popup.
-  function signIn() {
+  // Call this soon after a tap or click, or the browser may block the popup.
+  function signIn({ hint } = {}) {
     const thisAttempt = ++attempt;
     return new Promise((resolve, reject) => {
       oauth2.initTokenClient({
         client_id: clientId,
         scope,
         prompt: '', // Google asks for approval the first time only
+        ...(hint && { login_hint: hint }),
         callback: (response) => {
           // Ignore an answer to an attempt that was replaced or signed out.
           if (thisAttempt !== attempt) return reject(new AuthError('replaced'));
@@ -61,11 +63,13 @@ export function createAuth({ oauth2, clientId, scope, now = Date.now }) {
     return token;
   }
 
+  const hasToken = () => Boolean(token) && now() < expiresAt;
+
   function forget() {
     attempt++;
     token = null;
     expiresAt = 0;
   }
 
-  return { signIn, getToken, forget, get expiresAt() { return expiresAt; } };
+  return { signIn, getToken, hasToken, forget, get expiresAt() { return expiresAt; } };
 }
