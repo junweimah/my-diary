@@ -1,0 +1,10 @@
+{
+  "name": "my-diary",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "check": "node scripts/check-safe.mjs --staged"
+  }
+}

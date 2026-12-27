@@ -1,0 +1,24 @@
+# Private material: never committed
+/private/
+/Sample backup/
+/.claude/
+
+# Diary data, exports, backups and photos
+*.zip
+*.csv
+*.txt
+*.bak
+*.webp
+*.jpg
+*.jpeg
+*.heic
+
+# Made-up test data is the only exception
+!/test/fixtures/
+!/test/fixtures/**
+
+# Secrets (kept last so nothing above can re-allow them)
+.env*
+client_secret*.json
+
+node_modules/
