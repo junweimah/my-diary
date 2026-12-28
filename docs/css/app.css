@@ -261,3 +261,24 @@ dialog h2 { font-size: 1.1875rem; }
 @media (prefers-reduced-motion: no-preference) {
   .chip { transition: background-color 0.12s, border-color 0.12s; }
 }
+
+/* ---- checking an old backup ---- */
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
+.report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.report h2 { margin-top: 1.25rem; }
+.report p { margin: 0; }
+.totals, .findings { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.totals b { margin-right: 0.5rem; font-size: 1.25rem; }
+.table { overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.table th { color: var(--muted); font-weight: 500; }
+.finding { padding: 0 1rem; border-radius: 0.75rem; background: var(--raised); }
+.finding summary { padding: 0.75rem 0; cursor: pointer; font-weight: 600; }
+.finding summary b { margin-left: 0.625rem; color: var(--attention); }
+.finding .hint { margin-bottom: 0.5rem; }
+.findings { padding-bottom: 0.75rem; }
+.findings li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.findings .hint, .suggest { display: block; margin: 0; }
+.suggest { color: var(--accent); font-size: 0.9375rem; }

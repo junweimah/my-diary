@@ -25,13 +25,30 @@ async function hasHiddenDetails(file) {
   return HIDDEN_DETAILS.some((marker) => text.includes(marker));
 }
 
-export async function preparePhoto(file) {
-  let image;
+async function openImage(file) {
   try {
-    image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
     throw new Error(`"${file.name}" can't be opened as a photo in this browser.`);
   }
+}
+
+// For checking an old backup: does the photo open, and how small would it get?
+export const photoTools = {
+  async measure(blob) {
+    const image = await openImage(blob);
+    const size = { w: image.width, h: image.height };
+    image.close();
+    return size;
+  },
+  async shrink(blob) {
+    const { blob: small, thumb } = await preparePhoto(blob);
+    return { size: small.size, thumbSize: thumb.size };
+  },
+};
+
+export async function preparePhoto(file) {
+  const image = await openImage(file);
   try {
     const small = await resize(image, MAX_SIDE, 0.8);
     const { blob: thumb } = await resize(image, THUMB_SIDE, 0.75);

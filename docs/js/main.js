@@ -11,6 +11,7 @@ import { calendarView } from './view-calendar.js';
 import { dayView } from './view-day.js';
 import { editorView } from './view-editor.js';
 import { settingsView } from './view-settings.js';
+import { importView } from './view-import.js';
 import { lockView, setupView } from './view-lock.js';
 
 const LOCK_AFTER_MS = 5 * 60_000;
@@ -65,6 +66,7 @@ function render(route) {
   } else if (route.view === 'editor') show(editorView(app, route));
   else if (route.view === 'calendar') show(calendarView(app));
   else if (route.view === 'settings') show(settingsView(app));
+  else if (route.view === 'import') show(importView(app));
   else show(Object.assign(homeView(app), { isHome: true }));
   window.scrollTo(0, view.isHome ? homeScroll : 0);
 }
@@ -81,7 +83,7 @@ function prepareGoogle() {
 }
 
 const app = {
-  vault, journal, authMessage: '', email: '', places: null,
+  vault, journal, authMessage: '', email: '', places: null, importReport: null,
 
   describe(error) {
     if (error instanceof AuthError) return AUTH_MESSAGES[error.code] ?? `Google sign-in failed (${error.message}).`;

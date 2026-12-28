@@ -15,7 +15,7 @@ const types = {
 
 createServer(async (req, res) => {
   try {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const pathname = new URL(req.url, 'http://localhost').pathname.replace(/^\/docs\//, '/'); // test tools import app files by their repo path
     const isFake = pathname.startsWith('/__fake/');
     const folder = isFake ? testRoot : root;
     const file = resolve(folder, `.${decodeURIComponent(pathname.replace('/__fake', ''))}${pathname.endsWith('/') ? 'index.html' : ''}`);

@@ -3,6 +3,8 @@
 const pad = (n) => String(n).padStart(2, '0');
 
 export const isDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text);
+// Also turns down dates that don't exist, such as 30 February.
+export const isRealDate = (text) => isDate(text) && !Number.isNaN(Date.parse(text)) && addDays(text, 0) === text;
 
 export function today(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

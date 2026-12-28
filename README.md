@@ -2,7 +2,7 @@
 
 A private diary and gratitude web app for one person. It is a static website with no server of its own. Everything you write goes to your own Google Drive.
 
-**Status:** phase 3 of 5. Writing, reading, calendar and search work. Importing old entries and export come next.
+**Status:** phase 4 of 5. Writing, reading, calendar and search work, and an old backup can be checked. Importing it and export come next.
 
 ## Using it
 
@@ -12,6 +12,16 @@ A private diary and gratitude web app for one person. It is a static website wit
 - **On this day** shows what you wrote on the same date in past years, with photos.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
 - **Settings** is the cog at the top right.
+
+## Checking an old backup
+
+**Settings**, then **Check old backup**, reads files from two older apps on your own device. It uploads and saves nothing. Use a PC, and choose:
+
+- the folder of zips that the My Diary app backs up to Dropbox. One big zip with those zips inside also works
+- the TXT export from the same app, to spot missing entries
+- the CSV export from the gratitude app
+
+The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and the old mood codes with dates to look up.
 - Pick the date at the top. If yesterday is empty, the app reminds you.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
