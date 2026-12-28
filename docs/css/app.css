@@ -26,10 +26,11 @@
   --lit-4: light-dark(#463b28, #efddb4);
   --on-lit-low: light-dark(#292821, #ffffff);
   --on-lit-high: light-dark(#fffefa, #1f211f);
-  --mood-good: light-dark(#92c79a, #3d704c);
-  --mood-calm: light-dark(#b4d5ee, #1e475e);
-  --mood-low: light-dark(#f8dfac, #7c4b02);
-  --mood-hard: light-dark(#e3826e, #6f181e);
+  --mood-good: #bcddb0; /* the same pastels day and night, always with dark text on them */
+  --mood-calm: #afcfe8;
+  --mood-low: #d5b9e2;
+  --mood-hard: #edb2a5;
+  --on-mood: #292821;
   --ui: Inter, system-ui, sans-serif;
   --writing: Lora, Georgia, serif;
   --bar-height: 4rem;
@@ -199,11 +200,12 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 .marks .icon { flex: none; width: 0.8125rem; height: 0.8125rem; }
 
 /* The day's mood colour. Two moods from different groups share the day. */
-.cell.coloured { border-color: transparent; background-origin: border-box; --muted: var(--text); }
+.cell.coloured { border-color: rgb(41 40 33 / 0.14); background-origin: border-box; color: var(--on-mood); --muted: var(--on-mood); }
+.coloured .emoji { color: inherit; }
 .coloured .marks { color: inherit; }
 .mood-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; margin: 1.25rem 0; padding: 0; list-style: none; line-height: 1.4; }
 .mood-key li { display: grid; grid-template-columns: auto 1fr auto; column-gap: 0.75rem; align-items: center; }
-.mood-key i { grid-row: 1 / 3; width: 2.25rem; height: 2.25rem; border-radius: 0.625rem; }
+.mood-key i { border: 1px solid rgb(41 40 33 / 0.14); background-origin: border-box; grid-row: 1 / 3; width: 2.25rem; height: 2.25rem; border-radius: 0.625rem; }
 .key-count { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .key-moods { grid-column: 2 / -1; color: var(--muted); font-size: 0.875rem; }
 
