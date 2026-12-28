@@ -11,7 +11,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 - Search looks in titles, text and gratitudes. You can also filter by mood, year, or entries with photos.
 - **On this day** shows what you wrote on the same date in past years, with photos.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
-  - The colour behind a day is its mood: green for good, blue for calm, amber for low, red for hard. A day with moods from two groups is split between both colours. The key under the calendar lists which mood is in which group.
+  - The colour behind a day is its mood: green for good, blue for calm, amber for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
 - Pick the date at the top. If yesterday is empty, the app reminds you.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
@@ -21,7 +21,7 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Not synced**: you tapped Save, but it hasn't reached Google yet. It is sent when you're back online and connected.
   - **Needs your choice**: the day was also changed on another device. Open it to choose a version.
 - **Stats** counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
-- **Settings** is the cog at the top right, or in the side menu on a PC.
+- **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. It is remembered separately on each device.
 
 ## Keeping your own copy
 

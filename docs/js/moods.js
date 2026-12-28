@@ -24,9 +24,9 @@ export const MOOD_GROUPS = [
 // The groups of a day's moods, each once, in the order the moods were picked.
 export const groupsOf = (moodIds) => [...new Set(moodIds.map((id) => MOOD_GROUPS.find((group) => group.moods.includes(id))?.id).filter(Boolean))];
 
-// One colour fills the day. Two or more share it in equal parts, side by side.
+// One colour fills the day. Two or more fade into each other across the whole day.
 export function groupBackground(groups) {
-  const share = 100 / groups.length;
-  const parts = groups.map((id, i) => `var(--mood-${id}) ${+(i * share).toFixed(2)}% ${+((i + 1) * share).toFixed(2)}%`);
-  return groups.length ? `linear-gradient(90deg, ${parts.join(', ')})` : '';
+  if (groups.length === 1) return `linear-gradient(var(--mood-${groups[0]}) 0% 100%)`;
+  const stops = groups.map((id, i) => `var(--mood-${id}) ${Math.round(10 + (i / (groups.length - 1)) * 80)}%`);
+  return groups.length ? `linear-gradient(115deg in oklab, ${stops.join(', ')})` : '';
 }

@@ -1,5 +1,6 @@
 import { ask, connectionLine, count, el, iconButton, number } from './ui.js';
 import { fullDate } from './dates.js';
+import { getTheme, setTheme, THEMES } from './theme.js';
 import { checkNewPin, pinInput } from './view-lock.js';
 
 const size = (bytes) => (bytes < 1e5 ? 'under 0.1 MB' : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
@@ -46,6 +47,15 @@ function exportSection(app) {
       cancel.textContent = result ? 'Close' : 'Stop';
     },
   };
+}
+
+function themeSection() {
+  const buttons = THEMES.map(([id, label]) => el('button', { type: 'button', onclick: () => { setTheme(id); mark(); } }, label));
+  function mark() { buttons.forEach((button, i) => { button.ariaPressed = String(THEMES[i][0] === getTheme()); }); }
+  mark();
+  return el('section', {}, el('h2', {}, 'Theme'),
+    el('div', { class: 'segments', role: 'group', 'aria-label': 'Theme' }, buttons),
+    el('p', { class: 'hint' }, 'Only changes this device.'));
 }
 
 export function settingsView(app) {
@@ -101,6 +111,7 @@ export function settingsView(app) {
       el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back, { class: 'icon-button only-narrow' }), el('h1', {}, 'Settings'), connection.el),
       el('main', { class: 'settings' },
         el('section', {}, el('h2', {}, 'Google account'), el('p', {}, app.email), links),
+        themeSection(),
         exporting.el,
         el('section', {}, el('h2', {}, 'Old diary'),
           el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),

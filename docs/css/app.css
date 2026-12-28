@@ -4,61 +4,38 @@
 @font-face { font-family: Lora; font-weight: 400 700; font-display: swap; src: url("../fonts/lora-latin-ext.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-130, U+132-137, U+139-151, U+154-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1B7, U+1CD-1CE, U+1D3-1D4, U+1E4-1E9, U+1EE-1EF, U+1FE-1FF, U+218-21B, U+21E-21F, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AE, U+20B4, U+20B8, U+20BA, U+20BD, U+2113; }
 @font-face { font-family: Lora; font-weight: 400 700; font-display: swap; src: url("../fonts/lora-latin.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
 
-/* Warm paper by day, warm charcoal by night, brass for what you can press. */
+/* Each colour is light-dark(day, night). The device decides, unless a theme is chosen in Settings.
+   Warm paper by day, warm charcoal by night, brass for what you can press. */
 :root {
   color-scheme: dark light;
-  --bg: #1f211f;
-  --raised: #292c28;
-  --line: #3c403a;
-  --text: #f1eee6;
-  --muted: #b7b4a9;
-  --muted-raised: #b7b4a9;
-  --accent: #c7ad7a;
-  --on-accent: #1f211f;
-  --attention: #afc29b;
-  --problem: #e8a48d;
-  --danger: #a04a34;
-  --lit-0: #353930;
-  --lit-1: #554f3e;
-  --lit-2: #776849;
-  --lit-3: #c7ad7a;
-  --lit-4: #efddb4;
-  --on-lit-low: #ffffff;
-  --on-lit-high: #1f211f;
-  --mood-good: #3d704c;
-  --mood-calm: #1e475e;
-  --mood-low: #7c4b02;
-  --mood-hard: #6f181e;
+  --bg: light-dark(#f7f4ed, #1f211f);
+  --raised: light-dark(#fffefa, #292c28);
+  --line: light-dark(#e7e1d5, #3c403a);
+  --text: light-dark(#292821, #f1eee6);
+  --muted: light-dark(#706d62, #b7b4a9); /* by day a shade darker than on cards, so small text stays readable */
+  --muted-raised: light-dark(#777469, #b7b4a9);
+  --accent: light-dark(#7a6a4f, #c7ad7a);
+  --on-accent: light-dark(#fffefa, #1f211f);
+  --attention: light-dark(#50653c, #afc29b);
+  --problem: light-dark(#9a4027, #e8a48d);
+  --danger: light-dark(#9a4027, #a04a34);
+  --lit-0: light-dark(#efeadf, #353930);
+  --lit-1: light-dark(#dcd0b9, #554f3e);
+  --lit-2: light-dark(#b8a684, #776849);
+  --lit-3: light-dark(#7a6a4f, #c7ad7a);
+  --lit-4: light-dark(#463b28, #efddb4);
+  --on-lit-low: light-dark(#292821, #ffffff);
+  --on-lit-high: light-dark(#fffefa, #1f211f);
+  --mood-good: light-dark(#92c79a, #3d704c);
+  --mood-calm: light-dark(#b4d5ee, #1e475e);
+  --mood-low: light-dark(#f8dfac, #7c4b02);
+  --mood-hard: light-dark(#e3826e, #6f181e);
   --ui: Inter, system-ui, sans-serif;
   --writing: Lora, Georgia, serif;
   --bar-height: 4rem;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f7f4ed;
-    --raised: #fffefa;
-    --line: #e7e1d5;
-    --text: #292821;
-    --muted: #706d62; /* a shade darker than on cards, so small text stays readable */
-    --muted-raised: #777469;
-    --accent: #7a6a4f;
-    --on-accent: #fffefa;
-    --attention: #50653c;
-    --problem: #9a4027;
-    --danger: #9a4027;
-    --lit-0: #efeadf;
-    --lit-1: #dcd0b9;
-    --lit-2: #b8a684;
-    --lit-3: #7a6a4f;
-    --lit-4: #463b28;
-    --on-lit-low: #292821;
-    --on-lit-high: #fffefa;
-    --mood-good: #92c79a;
-    --mood-calm: #b4d5ee;
-    --mood-low: #f8dfac;
-    --mood-hard: #e3826e;
-  }
-}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 
 /* ---- basics ---- */
 * { box-sizing: border-box; }
@@ -300,6 +277,9 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 .settings section { display: grid; gap: 0.75rem; max-width: 24rem; }
 .links { display: grid; gap: 0.5rem; }
 .links:empty { display: none; }
+
+.settings .segments button { padding-inline: 0.375rem; }
+.settings .segments { grid-auto-columns: auto; }
 
 /* ---- dialogs ---- */
 dialog {

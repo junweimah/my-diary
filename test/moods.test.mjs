@@ -13,8 +13,9 @@ test('a day gets each group once, and unknown moods get none', () => {
   assert.deepEqual(groupsOf(['mood_basic_002']), []);
 });
 
-test('the day is split evenly between its groups', () => {
+test('a day fades between its groups', () => {
   assert.equal(groupBackground([]), '');
-  assert.equal(groupBackground(['good', 'hard']), 'linear-gradient(90deg, var(--mood-good) 0% 50%, var(--mood-hard) 50% 100%)');
-  assert.match(groupBackground(['good', 'calm', 'low']), /33\.33% 66\.67%/);
+  assert.equal(groupBackground(['good', 'hard']), 'linear-gradient(115deg in oklab, var(--mood-good) 10%, var(--mood-hard) 90%)');
+  assert.equal(groupBackground(['calm']), 'linear-gradient(var(--mood-calm) 0% 100%)');
+  assert.match(groupBackground(['good', 'calm', 'low']), /10%.*50%.*90%/);
 });
