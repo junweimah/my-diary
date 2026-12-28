@@ -1,7 +1,55 @@
-import { ask, connectionLine, el, iconButton } from './ui.js';
+import { ask, connectionLine, count, el, iconButton, number } from './ui.js';
+import { fullDate } from './dates.js';
 import { checkNewPin, pinInput } from './view-lock.js';
 
+const size = (bytes) => (bytes < 1e5 ? 'under 0.1 MB' : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+
+// Download everything as one zip.
+function exportSection(app) {
+  const { exporter } = app;
+  const bar = el('progress', { max: 1, value: 0, 'aria-label': 'Export progress' });
+  const text = el('p', { role: 'status' });
+  const message = el('p', { class: 'message warning', role: 'alert' });
+  const button = (label, onclick, kind = 'quiet') => el('button', { type: 'button', class: kind, onclick }, label);
+  const withPhotos = button('Export with photos', () => exporter.start());
+  const textOnly = button('Export text only', () => exporter.start({ withPhotos: false }));
+  const save = button('Save the zip', () => {
+    const { blob, name } = exporter.state.result;
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }, '');
+  const resume = button('Continue', async () => {
+    if (exporter.state.reason === 'signed_out') await app.connect(); // must follow the tap directly
+    exporter.resume();
+  }, '');
+  const cancel = button('Stop', exporter.cancel);
+  return {
+    el: el('section', {}, el('h2', {}, 'Export'),
+      el('p', { class: 'hint' }, 'Download your whole diary as one zip, with JSON, CSV and photos. The zip is not encrypted, so keep it somewhere private.'),
+      bar, text, message, el('div', { class: 'choices' }, withPhotos, textOnly, save, resume, cancel)),
+    update() {
+      const { status, done, total, message: note, reason, result } = exporter.state;
+      const isActive = status === 'running' || status === 'paused';
+      bar.hidden = !isActive;
+      bar.max = total || 1;
+      bar.value = done;
+      text.hidden = status === 'idle';
+      text.textContent = isActive ? (total ? `${status === 'paused' ? 'Paused. ' : ''}Added ${number(done)} of ${count(total, 'photo')}. Keep the app open.` : 'Getting your diary ready…')
+        : result ? `Ready: ${count(result.entries, 'entry', 'entries')} and ${count(result.gratitudes, 'gratitude day')}, ${size(result.blob.size)}.${result.missing.length ? ` ${count(result.missing.length, 'photo is', 'photos are')} missing from Drive: ${[...new Set(result.missing)].map(fullDate).join('; ')}.` : ''}` : '';
+      message.textContent = reason === 'signed_out' ? 'Your Google sign-in has expired.' : note;
+      withPhotos.hidden = textOnly.hidden = isActive || Boolean(result);
+      save.hidden = !result;
+      resume.hidden = status !== 'paused';
+      resume.textContent = reason === 'signed_out' ? 'Reconnect and continue' : 'Continue';
+      cancel.hidden = !isActive && !result;
+      cancel.textContent = result ? 'Close' : 'Stop';
+    },
+  };
+}
+
 export function settingsView(app) {
+  const exporting = exportSection(app);
   const connection = connectionLine(app);
   const links = el('p', { class: 'links' });
 
@@ -37,6 +85,7 @@ export function settingsView(app) {
 
   function update() {
     connection.update();
+    exporting.update();
     const { places } = app;
     if (!places || links.childElementCount) return;
     const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -49,9 +98,10 @@ export function settingsView(app) {
   update();
   return {
     el: el('div', { class: 'page' },
-      el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back), el('h1', {}, 'Settings'), connection.el),
+      el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back, { class: 'icon-button only-narrow' }), el('h1', {}, 'Settings'), connection.el),
       el('main', { class: 'settings' },
         el('section', {}, el('h2', {}, 'Google account'), el('p', {}, app.email), links),
+        exporting.el,
         el('section', {}, el('h2', {}, 'Old diary'),
           el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),
           el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'import' }) }, 'Import old diary'),

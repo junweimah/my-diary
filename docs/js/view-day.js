@@ -18,11 +18,12 @@ async function viewPhotos(app, photos, start) {
   }
 }
 
-export function dayView(app, route) {
+// `onMove` and `onGone` are given when it is shown beside the list instead of on its own.
+export function dayView(app, route, { onMove, onGone } = {}) {
   const { journal } = app;
   const connection = connectionLine(app);
   const status = el('span', { class: 'status', role: 'status' });
-  const body = el('main', { class: 'reading' });
+  const body = el(onMove ? 'article' : 'main', { class: 'reading' });
   let day = null;
   let older = null;
   let newer = null;
@@ -39,11 +40,11 @@ export function dayView(app, route) {
       canSwitch && el('button', { type: 'button', class: 'link', onclick() { showsOriginal = !showsOriginal; build(); } }, isOriginal ? 'Show as a list' : 'Show original text'));
   }
 
-  const openDay = (other) => other && app.go({ view: 'day', date: other.date, entryId: other.entryId }, { replace: true });
+  const openDay = (other) => other && (onMove ? onMove(other) : app.go({ view: 'day', date: other.date, entryId: other.entryId }, { replace: true }));
   const olderButton = iconButton('back', 'Older entry', () => openDay(older));
   const newerButton = iconButton('next', 'Newer entry', () => openDay(newer));
   const onKey = (event) => {
-    if (document.querySelector('dialog') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (document.querySelector('dialog') || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, select, textarea')) return;
     if (event.key === 'ArrowLeft') openDay(older);
     if (event.key === 'ArrowRight') openDay(newer);
   };
@@ -95,11 +96,12 @@ export function dayView(app, route) {
     exists,
     el: el('div', { class: 'page editing' },
       el('header', { class: 'editor-head' },
-        iconButton('close', 'Close', app.back), status, olderButton, newerButton,
+        !onMove && iconButton('close', 'Close', app.back), status, olderButton, newerButton,
         el('button', { type: 'button', class: 'save', onclick: () => app.go({ view: 'editor', date: day.date, entryId: day.entryId }) }, 'Edit')),
-      connection.el, body),
+      !onMove && connection.el, body),
     update() {
       if (isLeaving || update()) return;
+      if (onGone) return onGone();
       isLeaving = true; // several updates can arrive before the page changes; go back only once
       app.back();
     },

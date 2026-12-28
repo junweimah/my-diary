@@ -10,7 +10,7 @@ const TEXT = ['.html', '.css', '.js', '.svg', '.webmanifest'];
 
 export function buildServiceWorker() {
   const files = readdirSync(docs, { recursive: true }).map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => [...TEXT, '.png'].includes(extname(path)) && path !== 'sw.js').sort();
+    .filter((path) => [...TEXT, '.png', '.woff2'].includes(extname(path)) && path !== 'sw.js').sort();
   const hash = (content) => createHash('sha256').update(content).digest('hex');
   const list = Object.fromEntries(files.map((path) => {
     const content = readFileSync(new URL(path, docs));

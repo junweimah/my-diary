@@ -13,6 +13,9 @@ import { editorView } from './view-editor.js';
 import { settingsView } from './view-settings.js';
 import { importView } from './view-import.js';
 import { reviewView } from './view-review.js';
+import { statsView } from './view-stats.js';
+import { createShell } from './shell.js';
+import { createExporter } from './export.js';
 import { createImporter } from './import-run.js';
 import { createReview } from './import-review.js';
 import { preparePhoto, withImageType } from './photos.js';
@@ -39,7 +42,7 @@ const photoUrls = new Map();
 let auth = null;
 let view = null;
 let unlocked = false;
-let isCovered = false; // the PIN screen is up while an import carries on behind it
+let isCovered = false; // the PIN screen is up while an import or export carries on behind it
 let hiddenAt = 0;
 let lockTimer;
 let lastSync = 0;
@@ -57,29 +60,39 @@ const hasToken = () => Boolean(auth?.hasToken());
 
 const vault = createVault({ db: await openDb() });
 const api = createApi({ auth: authNow });
-const onChange = () => view?.update?.();
+// Refreshes the frame and whatever screen is open.
+function onChange() {
+  if (!unlocked) return view?.update?.();
+  shell.update();
+  view?.update?.();
+}
 const cloud = createCloud({ api });
 const journal = createJournal({ vault, cloud, hasToken, onChange });
 const importer = createImporter({ vault, cloud, journal, onChange, preparePhoto: async (blob) => preparePhoto(await withImageType(blob)) });
 
-function show(next) {
+// Screens inside the app sit in the frame. The PIN screens have no route and fill the page.
+function show(next, route = null) {
   view?.destroy?.();
   view = next;
-  root.replaceChildren(next.el);
+  if (!route) return root.replaceChildren(next.el);
+  shell.show(next, route);
+  if (root.firstChild !== shell.el) root.replaceChildren(shell.el);
+  shell.update();
 }
 
 function render(route) {
   if (view?.isHome) homeScroll = window.scrollY;
   if (route.view === 'day') {
     const next = dayView(app, route);
-    show(next);
+    show(next, route);
     if (!next.exists) return history.back(); // deleted since, so skip past it
-  } else if (route.view === 'editor') show(editorView(app, route));
-  else if (route.view === 'calendar') show(calendarView(app));
-  else if (route.view === 'settings') show(settingsView(app));
-  else if (route.view === 'import') show(importView(app));
-  else if (route.view === 'review') show(reviewView(app));
-  else show(Object.assign(homeView(app), { isHome: true }));
+  } else if (route.view === 'editor') show(editorView(app, route), route);
+  else if (route.view === 'calendar') show(calendarView(app), route);
+  else if (route.view === 'stats') show(statsView(app), route);
+  else if (route.view === 'settings') show(settingsView(app), route);
+  else if (route.view === 'import') show(importView(app), route);
+  else if (route.view === 'review') show(reviewView(app), route);
+  else show(Object.assign(homeView(app), { isHome: true }), { view: 'home' });
   window.scrollTo(0, view.isHome ? homeScroll : 0);
 }
 
@@ -133,14 +146,14 @@ const app = {
     } catch (error) {
       if (error.code === 'replaced') return;
       app.authMessage = navigator.onLine ? app.describe(error) : '';
-      view?.update?.();
+      onChange();
     }
   },
   async sync() {
     lastSync = Date.now();
     await journal.sync();
     app.places ??= await vault.loadPlaces();
-    view?.update?.();
+    onChange();
   },
   async save(doc) {
     await journal.save(doc);
@@ -201,10 +214,10 @@ const app = {
     await enter();
   },
   // Reloading is the surest way to clear the diary, key and token from memory.
-  // During an import the PIN screen goes on top instead, so the import can finish.
+  // During an import or export the PIN screen goes on top instead, so it can finish.
   async lock({ isForced = false } = {}) {
     unlocked = false;
-    if (importer.isRunning && !isForced) {
+    if (isBusy() && !isForced) {
       document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
       isCovered = true;
       return show(await lockView(app));
@@ -221,6 +234,11 @@ const app = {
     location.reload();
   },
 };
+
+const shell = createShell(app);
+app.exporter = createExporter({ journal, vault, cloud, moodOf: app.mood, onChange });
+// Long jobs that must not be cut off by locking or by closing the page.
+const isBusy = () => importer.isRunning || app.exporter.isRunning;
 
 async function enter() {
   // Only one tab may use the diary at a time. The newest wins and older ones lock.
@@ -253,11 +271,11 @@ document.addEventListener('visibilitychange', () => {
   } else if (hasToken() && Date.now() - lastSync > REFRESH_AFTER_MS) {
     app.sync();
   } else {
-    view?.update?.();
+    onChange();
   }
 });
 
-window.addEventListener('beforeunload', (event) => { if (unlocked && importer.isRunning) event.preventDefault(); });
+window.addEventListener('beforeunload', (event) => { if (unlocked && isBusy()) event.preventDefault(); });
 window.addEventListener('online', () => { if (unlocked && hasToken()) app.sync(); });
 
 setInterval(() => {

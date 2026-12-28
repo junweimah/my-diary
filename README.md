@@ -2,15 +2,16 @@
 
 A private diary and gratitude web app for one person. It is a static website with no server of its own. Everything you write goes to your own Google Drive.
 
-**Status:** phase 4 of 5. Writing, reading, calendar, search and importing an old diary work. Naming the old moods and export come next.
+**Status:** phase 5 of 5. Everything works except giving the old app's moods their real names, which comes next.
 
 ## Using it
 
-- The app opens on your list of entries. Tap **+** to write, or tap an entry to read it. Use the arrows to move between entries, and **Edit** to change one.
+- The app opens on your list of entries. Tap **+** to write, or tap an entry to read it. On a PC, use **New entry** in the side menu, and entries open beside the list. Use the arrows to move between entries, and **Edit** to change one.
 - A day can have several moods. In the Sheet they are saved in one cell, separated by commas.
 - Search looks in titles, text and gratitudes. You can also filter by mood, year, or entries with photos.
 - **On this day** shows what you wrote on the same date in past years, with photos.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
+  - The colour behind a day is its mood: green for good, blue for calm, amber for low, red for hard. A day with moods from two groups is split between both colours. The key under the calendar lists which mood is in which group.
 - Pick the date at the top. If yesterday is empty, the app reminds you.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
@@ -19,7 +20,17 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Saved**: Google has confirmed it.
   - **Not synced**: you tapped Save, but it hasn't reached Google yet. It is sent when you're back online and connected.
   - **Needs your choice**: the day was also changed on another device. Open it to choose a version.
-- **Settings** is the cog at the top right.
+- **Stats** counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
+- **Settings** is the cog at the top right, or in the side menu on a PC.
+
+## Keeping your own copy
+
+**Settings**, then **Export with photos**, puts the whole diary in one zip: `diary.json` with everything, `diary.csv` and `gratitude.csv` for Excel or Google Sheets, and the photos by year. **Export text only** is quicker and much smaller.
+
+- The zip is **not encrypted**. Anyone who has it can read your diary, so keep it somewhere private.
+- Drafts that have not synced are not in it. The export reads what is saved in Google.
+- A big export can take a while. Keep the app open. If your Google sign-in runs out, tap **Reconnect and continue**.
+- One zip holds up to 4 GB. If your diary outgrows that, export the text and download the **Photos** folder from Google Drive.
 
 ## Importing an old diary
 

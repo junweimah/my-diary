@@ -15,6 +15,7 @@ const ALLOWED_PATHS = [
   /^docs\/\.nojekyll$/,
   /^docs\/([\w-]+\/)*[\w.-]+\.(html|css|js|svg|webmanifest)$/,
   /^docs\/icons\/[\w.-]+\.png$/,
+  /^docs\/fonts\/((inter|lora)-latin(-ext)?\.woff2|LICENSE-(inter|lora)\.md)$/,
   /^test\/[\w.-]+\.mjs$/,
   /^test\/fixtures\/(?!(.*\/)?\.env).+$/,
 ];

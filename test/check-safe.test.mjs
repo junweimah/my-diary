@@ -6,10 +6,10 @@ import { checkPath, checkText, isNoreply } from '../scripts/check-safe.mjs';
 const join = (...parts) => parts.join('');
 
 test('only known files are allowed', () => {
-  for (const path of ['README.md', 'docs/index.html', 'docs/js/main.js', 'test/fixtures/sample.zip']) {
+  for (const path of ['README.md', 'docs/index.html', 'docs/js/main.js', 'docs/fonts/lora-latin.woff2', 'test/fixtures/sample.zip']) {
     assert.deepEqual(checkPath(path), [], path);
   }
-  for (const path of ['private/spec.md', 'Sample backup/a.bak', 'docs/photo.webp', 'export.csv', 'notes.txt', '.env', 'test/fixtures/.env.local']) {
+  for (const path of ['private/spec.md', 'Sample backup/a.bak', 'docs/photo.webp', 'docs/fonts/notes.md', 'export.csv', 'notes.txt', '.env', 'test/fixtures/.env.local']) {
     assert.notDeepEqual(checkPath(path), [], path);
   }
 });
