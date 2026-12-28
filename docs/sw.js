@@ -2,10 +2,10 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}e620ee0201e1`;
+const CACHE = `${PREFIX}799db8f44aa1`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
-  "css/app.css": "1aea1f12d1fc6f9c4ed79ad6fa8e7382e21b4e825ffeec4d93372204321d3cc7",
+  "css/app.css": "03b7fa23ad6e7d6988b2885dabea60d9b2711a8259b8c54e2447db99ede50de6",
   "fonts/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
   "fonts/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
   "fonts/lora-latin-ext.woff2": "69106bfe3e8d32ceed93948e122c005df7777ba7140cef5a15405262959f39df",
@@ -33,7 +33,7 @@ const FILES = {
   "js/journal.js": "afc4958dfbe6bc99026663613d51d629f921b589253cb31a53847c2c64897c1e",
   "js/local-db.js": "44e8c06f19b290f4ccccb89876296df42cfcafd466204d5b85638300f3ce1928",
   "js/main.js": "60ffd033d0b52758178af3b858efe9dd8591ca21c2ec4b4aaabb942f4c810205",
-  "js/moods.js": "bf6c93f7bdb872b365dc4e1e5108d663a4312d6d251b060673b457578355dd98",
+  "js/moods.js": "2f9a8ebb82a258ef8b626197cf866f3f354a473e49379ed0c674d74bf2106321",
   "js/photos.js": "5911fede4ddc210492ab163b32c43d618a2486619bd748ece77a5c0c97b843cb",
   "js/search.js": "739371b49bff8d8f791a41f349a548ec940c23df5fc17f0331a1c82eb0f7e6c3",
   "js/shell.js": "0510cfa41f8269d6fa483400620387440608c8223172596f48b6553b4f7a0524",

@@ -28,6 +28,7 @@
   --on-lit-high: light-dark(#fffefa, #1f211f);
   --mood-good: #bcddb0; /* the same pastels day and night, always with dark text on them */
   --mood-calm: #afcfe8;
+  --mood-neutral: #e9e2d6;
   --mood-low: #d5b9e2;
   --mood-hard: #edb2a5;
   --on-mood: #292821;
@@ -477,7 +478,8 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
   .wide-page { max-width: 90rem; }
   .calendar-page { max-width: 72rem; }
   .calendar { gap: 0.5rem; }
-  .mood-key { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  .mood-key { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.25rem 1.5rem; }
+  .mood-key li { align-content: start; align-items: start; }
   .mood-key li { grid-template-columns: auto auto 1fr; }
   .cell { grid-template-rows: auto 1fr auto; grid-template-columns: 1fr auto; justify-items: start; min-height: 7rem; padding: 0.625rem 0.75rem; text-align: left; }
   .cell .emoji, .cell .emoji.pair { grid-row: 1; grid-column: 2; font-size: 1.125rem; }
