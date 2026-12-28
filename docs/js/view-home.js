@@ -29,6 +29,7 @@ export function homeView(app) {
   const { journal } = app;
   const connection = connectionLine(app);
   const reminder = el('div', { class: 'reminder' });
+  const notice = el('div', { class: 'reminder' });
   const memories = el('section', { class: 'memories' });
   const list = el('div', { class: 'days' });
   const count = el('p', { class: 'hint', role: 'status' });
@@ -147,8 +148,20 @@ export function homeView(app) {
     }));
   }
 
+  // Imported entries that need a decision, or an import that is under way.
+  function showNotice(waiting) {
+    const { status, done, total } = app.importer.state;
+    const isImporting = status === 'running' || status === 'paused';
+    notice.hidden = !isImporting && !waiting;
+    const [text, label, view] = isImporting
+      ? [`${status === 'paused' ? 'Import paused' : 'Importing'}: ${done.toLocaleString('en')} of ${total.toLocaleString('en')} saved.`, 'Open', 'import']
+      : [`${waiting.toLocaleString('en')} imported ${waiting === 1 ? 'item needs' : 'items need'} your decision.`, 'Review', 'review'];
+    notice.replaceChildren(el('span', {}, text), el('button', { type: 'button', class: 'small', onclick: () => app.go({ view }) }, label));
+  }
+
   function update() {
     connection.update();
+    showNotice(app.review.items().filter((item) => item.isUrgent).length);
     const days = journal.listDays();
     const now = today();
     const state = JSON.stringify([now, filter, journal.isLoaded, journal.unreadable, journal.moods, days]);
@@ -186,7 +199,7 @@ export function homeView(app) {
   update();
   return {
     el: el('div', { class: 'page' }, pageHead(app, 'My Diary', connection),
-      el('main', {}, reminder, filters, memories, results, list), navBar(app, 'home')),
+      el('main', {}, notice, reminder, filters, memories, results, list), navBar(app, 'home')),
     update,
     destroy: () => clearTimeout(typing),
   };

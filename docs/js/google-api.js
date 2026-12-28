@@ -87,6 +87,19 @@ export function createApi({
       const { files } = await getJson(`${DRIVE}/files?${query({ q, orderBy: 'createdTime', pageSize: 10, fields: 'files(id,trashed)' })}`);
       return files;
     },
+    // Every file with this tag, however many there are.
+    async listIds(tag) {
+      const ids = [];
+      let pageToken;
+      do {
+        const page = await getJson(`${DRIVE}/files?${query({
+          q: `${tagged(tag)} and trashed=false`, pageSize: 1000, fields: 'nextPageToken,files(id)', ...(pageToken && { pageToken }),
+        })}`);
+        ids.push(...page.files.map(({ id }) => id));
+        pageToken = page.nextPageToken;
+      } while (pageToken);
+      return ids;
+    },
     getFile: (id) => getJson(`${DRIVE}/files/${id}?fields=id,trashed`),
     async createFile({ name, mimeType, tag, parent }) {
       const file = await getJson(`${DRIVE}/files?fields=id`, {

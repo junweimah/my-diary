@@ -11,6 +11,7 @@ export function malaysiaTime(ms) {
 }
 
 export const isDiaryJson = (json) => Array.isArray(json?.diaryBodyList);
+const unixLines = (text) => text.replace(/\r\n?/g, '\n');
 const hasText = (value) => typeof value === 'string' && value.trim() !== '';
 
 // One entry from the old app's Dropbox backup.
@@ -22,7 +23,7 @@ export function readDiaryJson(json) {
   const extras = [];
   for (const block of json.diaryBodyList) {
     if (block?.type === 'text') {
-      if (hasText(block.content)) texts.push(block.content.trim());
+      if (hasText(block.content)) texts.push(unixLines(block.content).trim());
       else if (hasText(String(block.contentHtml ?? '').replace(/<[^>]*>|&nbsp;/g, ''))) extras.push('text the app could not read');
     } else if (block?.type === 'image' && Array.isArray(block.imageList)) {
       for (const image of block.imageList) {
@@ -39,7 +40,7 @@ export function readDiaryJson(json) {
   if (json.stickerList?.length) extras.push('stickers');
   return {
     ...written,
-    sourceId: json.folder ?? '', title: title.trim(), content: texts.join('\n\n'), photos,
+    sourceId: json.folder || `written-${json.diaryTime}`, title: unixLines(title).trim(), content: texts.join('\n\n'), photos,
     mood: json.diaryTitle?.moodEntry?.moodName ?? '',
     created: json.createTime, updated: json.updateTime ?? 0, writtenAt: json.diaryTime,
     skip: json.deleted ? 'deleted' : json.draft ? 'draft' : '',
@@ -50,7 +51,7 @@ export function readDiaryJson(json) {
 // The old app's TXT export. Entries end with "Powered by MyDiary" and a dashed line.
 export const isDiaryTxt = (text) => /^Powered by MyDiary[ \t]*\r?$/m.test(text);
 export function readDiaryTxt(text) {
-  const parts = text.replace(/\r\n?/g, '\n').split(/^Powered by MyDiary[ \t]*\n-{5,}[ \t]*$/m);
+  const parts = unixLines(text).split(/^Powered by MyDiary[ \t]*\n-{5,}[ \t]*$/m);
   const entries = [];
   const problems = [];
   parts.forEach((part, i) => {
@@ -101,7 +102,7 @@ export function readGratitudeCsv(text) {
   const problems = isCutOff ? ['The end of the CSV file looks cut off.'] : [];
   rows.forEach((row, i) => {
     const date = (row[dateAt] ?? '').trim().slice(0, 10);
-    const original = row[textAt] ?? '';
+    const original = unixLines(row[textAt] ?? '');
     const items = splitItems(original);
     if (!isRealDate(date)) problems.push(`Row ${i + 2} in the CSV file has no readable date.`);
     else if (!items.length) problems.push(`The gratitude for ${date} in the CSV file is empty.`);

@@ -2,6 +2,7 @@
 import { ApiError } from './google-api.js';
 import { isDate } from './dates.js';
 import { STARTER_MOODS } from './moods.js';
+import { HIDDEN } from './import-rows.js';
 
 export const COLUMNS = {
   Entries: ['id', 'date', 'title', 'content', 'mood_id', 'photo_ids', 'created_at', 'updated_at', 'source', 'source_id', 'review_status', 'review_note'],
@@ -22,6 +23,9 @@ export class MissingSheetError extends Error {
     this.name = 'MissingSheetError';
   }
 }
+
+// The column that tells rows apart in each tab.
+const KEY = { Entries: 'id', Gratitude: 'id', ImportLog: 'item' };
 
 const columnLetter = (index) => String.fromCharCode(65 + index);
 
@@ -104,15 +108,15 @@ export function createCloud({ api }) {
   }
 
   async function load() {
-    const names = ['Entries', 'Gratitude', 'Moods'];
+    const names = ['Entries', 'Gratitude', 'Moods', 'ImportLog'];
     const values = await api.readRanges(places.sheet, names);
     names.forEach((name, i) => checkHeader(name, values[i][0] ?? []));
-    const [entries, gratitude, moods] = values.map(toObjects);
+    const [entries, gratitude, moods, log] = values.map(toObjects);
     const isReadable = (row) => row.id && isDate(row.date);
     return {
       entries: entries.filter(isReadable),
       gratitude: gratitude.filter(isReadable),
-      moods,
+      moods, log,
       unreadable: [...entries, ...gratitude].filter((row) => !isReadable(row)).length,
     };
   }
@@ -123,20 +127,27 @@ export function createCloud({ api }) {
     headers[tab] = header;
   }
 
+  async function needHeaders(names) {
+    const missing = names.filter((tab) => !headers[tab]);
+    if (!missing.length) return;
+    const values = await api.readRanges(places.sheet, missing.map((tab) => `${tab}!1:1`));
+    missing.forEach((tab, i) => checkHeader(tab, values[i][0] ?? []));
+  }
+  const columnRange = (tab, name) => {
+    const letter = columnLetter(headers[tab].indexOf(name));
+    return `${tab}!${letter}:${letter}`;
+  };
+
   async function findRow(tab, id) {
-    if (!headers[tab]) checkHeader(tab, (await api.readRanges(places.sheet, [`${tab}!1:1`]))[0][0] ?? []);
-    const range = (name) => {
-      const letter = columnLetter(headers[tab].indexOf(name));
-      return `${tab}!${letter}:${letter}`;
-    };
-    const [[ids = []], [dates = []], [updated = []]] = await api.readRanges(
-      places.sheet, ['id', 'date', 'updated_at'].map(range), 'COLUMNS',
+    await needHeaders([tab]);
+    const [[ids = []], [dates = []], [updated = []], [review = []]] = await api.readRanges(
+      places.sheet, ['id', 'date', 'updated_at', 'review_status'].map((name) => columnRange(tab, name)), 'COLUMNS',
     );
     const index = ids.indexOf(id, 1);
     return {
       number: index + 1, // 0 when not found
       updatedAt: cellText(updated[index]),
-      othersOn: (date) => dates.flatMap((cell, i) => (i > 0 && i !== index && cellText(cell, 'date') === date ? [i + 1] : [])),
+      othersOn: (date) => dates.flatMap((cell, i) => (i > 0 && i !== index && cellText(cell, 'date') === date && !HIDDEN.has(review[i]) ? [i + 1] : [])),
     };
   }
 
@@ -180,10 +191,68 @@ export function createCloud({ api }) {
     return { status: 'saved' };
   }
 
-  async function folderFor(tag, name, parent) {
+  // Several changes in one request that either all happen or none do. Each change is
+  // { tab, before, after }: no `before` adds a row, no `after` removes it. A change that
+  // is already in the Sheet is passed over, so repeating the request is safe.
+  async function changeRows(changes) {
+    const names = [...new Set(changes.map(({ tab }) => tab))];
+    if (!names.length) return { status: 'saved' };
+    await needHeaders(names);
+    const hasStamp = (tab) => headers[tab].includes('updated_at');
+    const columns = await api.readRanges(
+      places.sheet, names.flatMap((tab) => [columnRange(tab, KEY[tab]), columnRange(tab, hasStamp(tab) ? 'updated_at' : KEY[tab])]), 'COLUMNS',
+    );
+    const current = Object.fromEntries(names.map((tab, i) => {
+      const [ids = []] = columns[i * 2];
+      const [stamps = []] = columns[i * 2 + 1];
+      return [tab, { rows: new Map(ids.map((id, row) => [String(id), row])), stamps }];
+    }));
+    const cell = (value) => ({ userEnteredValue: { stringValue: String(value ?? '') } });
+    const updates = [];
+    const removed = [];
+    const added = Object.fromEntries(names.map((tab) => [tab, []]));
+    for (const { tab, before, after } of changes) {
+      const row = current[tab].rows.get(String((before ?? after)[KEY[tab]]));
+      if (!before) {
+        if (row === undefined) added[tab].push({ values: headers[tab].map((name) => cell(after[name])) });
+        continue;
+      }
+      if (row === undefined) {
+        if (after) return { status: 'conflict' };
+        continue;
+      }
+      if (hasStamp(tab)) {
+        const stamp = cellText(current[tab].stamps[row]);
+        if (after && stamp === after.updated_at) continue;
+        if (stamp !== before.updated_at) return { status: 'conflict' };
+      }
+      if (!after) removed.push({ tab, row });
+      // Column by column, so columns the app doesn't know are left alone.
+      else {
+        headers[tab].forEach((name, columnIndex) => {
+          if (!(name in after) || after[name] === before[name]) return;
+          updates.push({ updateCells: { start: { sheetId: tabs[tab], rowIndex: row, columnIndex }, rows: [{ values: [cell(after[name])] }], fields: 'userEnteredValue' } });
+        });
+      }
+    }
+    const requests = [
+      ...updates,
+      // From the bottom up, so the row numbers above stay right.
+      ...removed.sort((a, b) => b.row - a.row).map(({ tab, row }) => ({
+        deleteDimension: { range: { sheetId: tabs[tab], dimension: 'ROWS', startIndex: row, endIndex: row + 1 } },
+      })),
+      ...names.filter((tab) => added[tab].length).map((tab) => ({ appendCells: { sheetId: tabs[tab], rows: added[tab], fields: 'userEnteredValue' } })),
+    ];
+    if (requests.length) await api.changeSheet(places.sheet, requests);
+    return { status: 'saved' };
+  }
+
+  // The promise is what's remembered, so photos uploading together share one new folder.
+  function folderFor(tag, name, parent) {
     if (!monthFolders.has(tag)) {
-      const [existing] = await api.findByTag(tag);
-      monthFolders.set(tag, existing?.id ?? await api.createFile({ name, mimeType: FOLDER, tag, parent }));
+      const finding = api.findByTag(tag).then(([existing]) => existing?.id ?? api.createFile({ name, mimeType: FOLDER, tag, parent }));
+      finding.catch(() => monthFolders.delete(tag));
+      monthFolders.set(tag, finding);
     }
     return monthFolders.get(tag);
   }
@@ -199,7 +268,8 @@ export function createCloud({ api }) {
   }
 
   return {
-    connect, load, saveRow, deleteRow, savePhoto,
+    connect, load, saveRow, deleteRow, changeRows, savePhoto,
+    listPhotoIds: async () => new Set((await Promise.all(['photo', 'thumb'].map(api.listIds))).flat()),
     newFileIds: api.newFileIds,
     downloadPhoto: api.downloadFile,
     trashPhoto: api.trashFile,

@@ -21,4 +21,5 @@ export function format(date, options) {
 
 export const longDate = (date) => format(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const shortDate = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short' });
+export const fullDate = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 export const monthName = (date) => format(date, { month: 'long', year: 'numeric' });

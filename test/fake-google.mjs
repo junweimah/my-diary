@@ -8,7 +8,7 @@ const failure = (status, reason) => reply(status, { error: { status: reason, err
 const columnIndex = (letter) => letter.charCodeAt(0) - 65;
 
 export function createFakeGoogle(state = newState()) {
-  const hooks = { before: null, after: null, log: [] };
+  const hooks = { before: null, after: null, log: [], pageSize: 1000 };
   const blobs = new Map();
   const makeId = () => `fake-${state.nextId++}`;
 
@@ -43,6 +43,8 @@ export function createFakeGoogle(state = newState()) {
     return { range: text, ...(rows.length && { values: rows }) };
   }
 
+  const cellsOf = (rows) => rows.map((row) => row.values.map((cell) => cell.userEnteredValue.stringValue));
+
   function changeSheet(id, requests) {
     const sheet = structuredClone(state.sheets[id]);
     for (const request of requests) {
@@ -51,8 +53,19 @@ export function createFakeGoogle(state = newState()) {
         if (sheet.some((tab) => tab.title === value.properties.title)) return failure(400, 'INVALID_ARGUMENT');
         sheet.push({ id: value.properties.sheetId, title: value.properties.title, rows: [] });
       } else if (kind === 'updateCells') {
-        sheet.find((tab) => tab.id === value.start.sheetId).rows = value.rows
-          .map((row) => row.values.map((cell) => cell.userEnteredValue.stringValue));
+        const { sheetId, rowIndex, columnIndex } = value.start;
+        const { rows } = sheet.find((tab) => tab.id === sheetId);
+        cellsOf(value.rows).forEach((cells, r) => {
+          const row = (rows[rowIndex + r] ??= []);
+          cells.forEach((cell, c) => {
+            while (row.length < columnIndex + c) row.push('');
+            row[columnIndex + c] = cell;
+          });
+        });
+      } else if (kind === 'appendCells') {
+        const rows = cellsOf(value.rows);
+        if (rows.flat().some((cell) => cell.length > 50_000)) return failure(400, 'INVALID_ARGUMENT');
+        sheet.find((tab) => tab.id === value.sheetId).rows.push(...rows);
       } else if (kind === 'deleteSheet') {
         sheet.splice(sheet.findIndex((tab) => tab.id === value.sheetId), 1);
       } else if (kind === 'deleteDimension') {
@@ -91,7 +104,9 @@ export function createFakeGoogle(state = newState()) {
       const files = Object.values(state.files)
         .filter((file) => file.appProperties.mydiary === tag && !(q.includes('trashed=false') && file.trashed))
         .sort((a, b) => a.createdTime - b.createdTime);
-      return reply(200, { files });
+      const from = Number(params.get('pageToken') ?? 0);
+      const to = from + Math.min(Number(params.get('pageSize')), hooks.pageSize);
+      return reply(200, { files: files.slice(from, to), ...(to < files.length && { nextPageToken: String(to) }) });
     }
     const file = state.files[path.split('/').pop()];
     if (!file) return failure(404, 'notFound');

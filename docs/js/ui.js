@@ -13,6 +13,12 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+export const number = (n) => n.toLocaleString('en-GB');
+export const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
+export const table = (heads, rows) => el('div', { class: 'table' }, el('table', {},
+  el('thead', {}, el('tr', {}, heads.map((head) => el('th', { scope: 'col' }, head)))),
+  el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, typeof cell === 'number' ? number(cell) : cell)))))));
+
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',

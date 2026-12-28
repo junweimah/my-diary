@@ -39,8 +39,9 @@ export function createVault({ db, now = Date.now, iterations }) {
       const failed = attempts.failed + 1;
       const delay = failed < FREE_ATTEMPTS ? 0 : DELAYS_S[Math.min(failed - FREE_ATTEMPTS, DELAYS_S.length - 1)] * 1000;
       await db.put('meta', 'attempts', { failed, until: now() + delay });
-      key = await openLock(await db.get('meta', 'lock'), pin);
-      if (!key) return { ok: false, waitMs: delay };
+      const opened = await openLock(await db.get('meta', 'lock'), pin);
+      if (!opened) return { ok: false, waitMs: delay }; // an import behind the PIN screen keeps its key
+      key = opened;
       await db.delete('meta', 'attempts');
       await db.put('meta', 'pinLength', pin.length);
       return { ok: true };
@@ -73,6 +74,10 @@ export function createVault({ db, now = Date.now, iterations }) {
     saveData: (value) => write('data', value),
     loadPlaces: () => read('places'),
     savePlaces: (value) => write('places', value),
+
+    // Photo IDs chosen by an import that hasn't finished.
+    loadImport: () => read('import'),
+    saveImport: (value) => write('import', value),
 
     async loadDocs() {
       return Promise.all((await db.entries('docs')).map(([, box]) => decryptJson(key, box)));

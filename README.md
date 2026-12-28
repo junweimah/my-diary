@@ -2,7 +2,7 @@
 
 A private diary and gratitude web app for one person. It is a static website with no server of its own. Everything you write goes to your own Google Drive.
 
-**Status:** phase 4 of 5. Writing, reading, calendar and search work, and an old backup can be checked. Importing it and export come next.
+**Status:** phase 4 of 5. Writing, reading, calendar, search and importing an old diary work. Naming the old moods and export come next.
 
 ## Using it
 
@@ -11,17 +11,6 @@ A private diary and gratitude web app for one person. It is a static website wit
 - Search looks in titles, text and gratitudes. You can also filter by mood, year, or entries with photos.
 - **On this day** shows what you wrote on the same date in past years, with photos.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
-- **Settings** is the cog at the top right.
-
-## Checking an old backup
-
-**Settings**, then **Check old backup**, reads files from two older apps on your own device. It uploads and saves nothing. Use a PC, and choose:
-
-- the folder of zips that the My Diary app backs up to Dropbox. One big zip with those zips inside also works
-- the TXT export from the same app, to spot missing entries
-- the CSV export from the gratitude app
-
-The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and the old mood codes with dates to look up.
 - Pick the date at the top. If yesterday is empty, the app reminds you.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
@@ -30,6 +19,24 @@ The report shows totals per year, photos that are missing or damaged, days with 
   - **Saved**: Google has confirmed it.
   - **Not synced**: you tapped Save, but it hasn't reached Google yet. It is sent when you're back online and connected.
   - **Needs your choice**: the day was also changed on another device. Open it to choose a version.
+- **Settings** is the cog at the top right.
+
+## Importing an old diary
+
+**Settings**, then **Import old diary**, brings in backups from two older apps. Use a PC, and keep the backup files until you are happy with the result.
+
+1. **Check.** Choose the folder of zips that the My Diary app backs up to Dropbox (one big zip with those zips inside also works), the TXT export from the same app, and the CSV export from the gratitude app. The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and the old mood codes. This step saves nothing.
+2. **Try a few.** About 10 entries are picked for you, and you can change them. Look at them in the app. **Remove trial data** takes them out again.
+3. **Import everything.** You can pause and continue. If the page closes or the connection drops, choose the same files again and it carries on where it stopped. Nothing is imported twice, and entries you have edited are not overwritten.
+4. **Final check.** Reads the diary back from Google and compares it with the backup, entry by entry.
+
+Good to know:
+
+- Dates are never changed for you. Entries that may be on the wrong day keep their original date and wait in **Review**, where you can keep, move, merge or edit them. Decisions can be undone until you close or lock the app.
+- If you already wrote something on an imported day, both are kept until you decide.
+- Entries found only in the TXT export are listed in the report but not imported. Neither are drafts, deleted entries, or a text too long for one cell in Google Sheets (50,000 characters).
+- Keep the PC awake during a long import. Google sign-in lasts about an hour, then the import pauses until you tap **Reconnect and continue**.
+- After 5 minutes away, the app asks for your PIN, and the import goes on behind it.
 
 ## How your data is protected
 

@@ -25,6 +25,14 @@ async function hasHiddenDetails(file) {
   return HIDDEN_DETAILS.some((marker) => text.includes(marker));
 }
 
+// Files from a zip don't say what they are, and the old app's labels can be wrong.
+export async function withImageType(blob) {
+  const start = new TextDecoder('latin1').decode(await blob.slice(0, 12).arrayBuffer());
+  const type = start.startsWith('\u00ff\u00d8') ? 'image/jpeg' : start.startsWith('\u0089PNG') ? 'image/png'
+    : start.startsWith('RIFF') && start.endsWith('WEBP') ? 'image/webp' : '';
+  return blob.slice(0, blob.size, type);
+}
+
 async function openImage(file) {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -42,7 +50,7 @@ export const photoTools = {
     return size;
   },
   async shrink(blob) {
-    const { blob: small, thumb } = await preparePhoto(blob);
+    const { blob: small, thumb } = await preparePhoto(await withImageType(blob));
     return { size: small.size, thumbSize: thumb.size };
   },
 };

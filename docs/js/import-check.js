@@ -2,6 +2,7 @@
 // time, compares the backup with the TXT export, and lists what needs a decision.
 import { addDays } from './dates.js';
 import { isDiaryJson, isDiaryTxt, isGratitudeCsv, malaysiaTime, readDiaryJson, readDiaryTxt, readGratitudeCsv } from './import-read.js';
+import { HIDDEN, entryRowId, gratitudeRowId } from './import-rows.js';
 import { readZip } from './import-zip.js';
 
 const AT_ONCE = 3;
@@ -51,13 +52,14 @@ export async function readBackup({ files, photoTools, signal, onProgress = () =>
         sample.thumbs += thumbSize;
         sample.count++;
       }
-      return { name: baseName(name), size: file.size, w, h };
+      return { name: baseName(name), path: file.name, size: file.size, w, h };
     } catch {
       return { name: baseName(name), problem: 'can\'t be opened' };
     }
   }
 
-  async function readFolder(files, label) {
+  // `open` lists the same files again later, so photos needn't stay in memory until the import.
+  async function readFolder(files, label, open = async () => files) {
     let isUseful = false;
     for (const file of files) {
       signal?.throwIfAborted();
@@ -76,7 +78,7 @@ export async function readBackup({ files, photoTools, signal, onProgress = () =>
           for (const name of entry.photos) photos.push(await checkPhoto(pics + name, files));
           const unused = files.filter((other) => other.name.startsWith(pics) && !other.isUsed && !isClutter(other));
           unused.forEach((other) => { other.isUsed = true; });
-          found.entries.push({ ...entry, photos, unusedPhotos: unused.map((other) => baseName(other.name)), file: where });
+          found.entries.push({ ...entry, photos, unusedPhotos: unused.map((other) => baseName(other.name)), file: where, openFiles: open });
         } else if (isDiaryTxt(text)) {
           file.isUsed = isUseful = true;
           const { entries, problems } = readDiaryTxt(text);
@@ -113,7 +115,7 @@ export async function readBackup({ files, photoTools, signal, onProgress = () =>
         const nested = inside.filter((file) => endsWith(file, '.zip'));
         queue.push(...nested);
         total += nested.length;
-        const isUseful = await readFolder(inside.filter((file) => !endsWith(file, '.zip')), zip.name);
+        const isUseful = await readFolder(inside.filter((file) => !endsWith(file, '.zip')), zip.name, async () => readZip(await zip.blob()));
         if (nested.length) total--;
         else {
           found.zips++;
@@ -145,12 +147,12 @@ const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 function newestVersions(entries, flag) {
   const kept = [];
   let repeats = 0;
-  for (const [id, versions] of groupBy(entries, (entry) => entry.sourceId || entry.file)) {
+  for (const [, versions] of groupBy(entries, (entry) => entry.sourceId)) {
     versions.sort((a, b) => b.updated - a.updated);
     const [newest, ...older] = versions;
     kept.push(newest);
     repeats += older.length;
-    if (id && older.some((other) => other.updated === newest.updated && textKey(other) !== textKey(newest))) {
+    if (older.some((other) => other.updated === newest.updated && textKey(other) !== textKey(newest))) {
       flag('versions', newest, 'The backup has two copies saved at the same moment with different text.');
     }
   }
@@ -185,9 +187,38 @@ function matchTxt(entries, skipped, txt, flag) {
   return { onlyBackup: [...freeEntries], onlyTxt: [...freeTxt] };
 }
 
-export function compareBackup(found, { today, appDays = [] }) {
+// Several rows on one date become one list, so nothing is lost or hidden.
+function joinGratitudes(rows) {
+  return [...groupBy(rows, (row) => row.date)].map(([date, group]) => ({
+    date, items: group.flatMap((row) => row.items), original: group.map((row) => row.original).join('\n\n'), count: group.length, flags: [],
+  })).sort(byDate);
+}
+
+export function parseDetails(row) {
+  try {
+    return JSON.parse(row.details || '{}');
+  } catch {
+    return {};
+  }
+}
+
+// `rows` is what the diary's Sheet holds now, including earlier imports.
+export function compareBackup(found, { today, rows = { entries: [], gratitude: [], log: [] } }) {
+  const log = new Map(rows.log.map((row) => [row.item, row]));
+  const hereNow = new Map([...rows.entries, ...rows.gratitude].map((row) => [row.id, row]));
+  // Something in the log but no longer in the Sheet was deleted or merged on purpose.
+  const doneState = (id) => (hereNow.has(id) ? 'here' : log.has(id) ? 'removed' : '');
+  for (const entry of found.entries) Object.assign(entry, { flags: [], done: doneState(entryRowId(entry)) });
+  const gratitudes = joinGratitudes(found.gratitudes);
+  for (const gratitude of gratitudes) gratitude.done = doneState(gratitudeRowId(gratitude.date));
+
   const flags = [];
-  const flag = (kind, { date, title = '' }, text, more = {}) => flags.push({ kind, date, title, text, ...more });
+  function flag(kind, item, text, more = {}) {
+    if (item.done && kind !== 'changed') return; // decided on the Review screen instead
+    const { date, title = '' } = item;
+    flags.push({ kind, date, title, text, ...more });
+    item.flags?.push({ kind, text, ...more });
+  }
 
   const { kept, repeats } = newestVersions(found.entries, flag);
   const entries = kept.filter((entry) => !entry.skip).sort((a, b) => a.writtenAt - b.writtenAt);
@@ -196,8 +227,12 @@ export function compareBackup(found, { today, appDays = [] }) {
   onlyBackup.forEach((entry) => flag('only_backup', entry, 'This entry is in the backup but not in the TXT export.'));
   onlyTxt.forEach((entry) => flag('only_txt', entry, 'This entry is in the TXT export but not in the backup.'));
 
-  const perDate = groupBy(entries, (entry) => entry.date);
-  const appDates = new Set(appDays.filter((day) => day.hasDiary).map((day) => day.date));
+  // What each date holds once everything is in: new entries, plus rows where they are now.
+  const pending = entries.filter((entry) => !entry.done);
+  const isImported = (row) => row.source === 'import';
+  const importedRows = rows.entries.filter(isImported).map((row) => ({ ...row, done: 'here', created: Date.parse(row.created_at) }));
+  const perDate = groupBy([...pending, ...importedRows], (entry) => entry.date);
+  const appDates = new Set(rows.entries.filter((row) => !isImported(row)).map((row) => row.date));
   const taken = new Set([...perDate.keys(), ...onlyTxt.map((entry) => entry.date), ...appDates]);
   const isFree = (date) => !taken.has(date) && date <= today;
   const isDoubled = (date) => (perDate.get(date)?.length ?? 0) > 1;
@@ -216,6 +251,7 @@ export function compareBackup(found, { today, appDays = [] }) {
       let suggest;
       if (i === 0 && canUse(before)) suggest = before;
       else if (i === group.length - 1 && !isSolved && canUse(after)) suggest = after;
+      if (entry.done) suggest = undefined; // already imported, so this one stays
       if (suggest) suggested.add(suggest);
       if (suggest && group.length === 2) isSolved = true;
       flag('doubled', entry, `Entry ${i + 1} of ${group.length} on this date.`, { suggest, time: entry.time });
@@ -223,6 +259,8 @@ export function compareBackup(found, { today, appDays = [] }) {
   }
 
   for (const entry of entries) {
+    const before = log.get(entryRowId(entry));
+    if (before && entry.updated > (parseDetails(before).updated ?? Infinity)) flag('changed', entry, 'This entry was changed in the old app after it was imported.');
     const missing = entry.photos.filter((photo) => photo.problem);
     missing.forEach((photo) => flag('photos', entry, `The photo ${photo.name} ${photo.problem}.`));
     if (entry.unusedPhotos.length) flag('photos', entry, `The entry does not use these files in its photo folder: ${entry.unusedPhotos.join(', ')}.`);
@@ -240,9 +278,12 @@ export function compareBackup(found, { today, appDays = [] }) {
     }
   }
 
-  for (const [date, rows] of groupBy(found.gratitudes, (row) => row.date)) {
-    if (rows.length > 1) flag('gratitude_doubled', { date }, `The gratitude export has ${rows.length} rows for this date.`);
-    if (appDays.some((day) => day.date === date && day.hasGratitude)) flag('gratitude_in_app', { date }, 'You have already written gratitudes on this date in this app.');
+  const appGratitudes = new Set(rows.gratitude.filter((row) => !isImported(row) && !HIDDEN.has(row.review_status)).map((row) => row.date));
+  for (const gratitude of gratitudes) {
+    if (gratitude.count > 1) flag('gratitude_doubled', gratitude, `The gratitude export has ${gratitude.count} rows for this date.`);
+    if (appGratitudes.has(gratitude.date)) flag('gratitude_in_app', gratitude, 'You have already written gratitudes on this date in this app.');
+    const row = hereNow.get(gratitudeRowId(gratitude.date));
+    if (row && row.original_text !== gratitude.original) flag('changed', gratitude, 'This gratitude list was changed in the old app after it was imported.');
   }
 
   // Runs of days with nothing written, apart from those already suggested above.
@@ -273,10 +314,10 @@ export function compareBackup(found, { today, appDays = [] }) {
   })).sort((a, b) => b.count - a.count);
 
   return {
-    years, moods, gaps, flags: flags.sort(byDate), repeats,
+    entries, gratitudes, years, moods, gaps, flags: flags.sort(byDate), repeats,
     skipped: skipped.map(({ date, title, skip }) => ({ date, title, skip })),
     problems: found.problems, unknown: found.unknown, zips: found.zips,
-    counts: { entries: entries.length, txt: found.txt.length, gratitudes: found.gratitudes.length, noMood: entries.filter((entry) => !entry.mood).length },
+    counts: { entries: entries.length, txt: found.txt.length, gratitudes: gratitudes.length, imported: entries.filter((entry) => entry.done).length, noMood: entries.filter((entry) => !entry.mood).length },
     photos: { count: found.photoCount, bytes: found.photoBytes, driveBytes: found.driveBytes },
     // Many entries only in the TXT most likely means Dropbox hasn't finished.
     looksUnfinished: onlyTxt.length > 5 && onlyTxt.length > found.txt.length / 10,

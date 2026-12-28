@@ -1,36 +1,12 @@
-import { el, iconButton } from './ui.js';
-import { format, today } from './dates.js';
-import { hasDiary } from './journal.js';
+import { connectionLine, count, el, iconButton, number, table } from './ui.js';
+import { fullDate as day, today } from './dates.js';
 import { photoTools } from './photos.js';
 import { compareBackup, readBackup } from './import-check.js';
+import { DECIDE, LOOK } from './import-rows.js';
+import { importProgress, importSteps } from './view-import-steps.js';
 
 const SHOWN = 20;
-const number = (n) => n.toLocaleString('en-GB');
-const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
-const day = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const megabytes = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(0.1, bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`);
-
-// Everything that may need a decision, most important first.
-const DECIDE = [
-  ['doubled', 'Two or more entries on one date', 'You may have skipped a day and written twice on the next. Where the day before or after is empty, it is suggested for one of them.'],
-  ['dates_differ', 'Different dates in the two exports', 'The backup and the TXT export have the same text on different dates.'],
-  ['photos', 'Photo problems', 'Photos that are missing, damaged, or not used by their entry.'],
-  ['only_backup', 'Only in the backup', 'These entries are not in the TXT export.'],
-  ['only_txt', 'Only in the TXT export', 'These entries have no zip in the backup, so their photos and moods are missing too.'],
-  ['text_differs', 'Different text in the two exports', 'Both have an entry on this date, but the words are not the same.'],
-  ['skipped_in_txt', 'Drafts or deleted entries that are in the TXT', 'The backup says to leave these out, but the TXT export has them.'],
-  ['versions', 'Two versions of one entry', 'Both were saved at the same moment, so the app can\'t tell which is newer.'],
-  ['in_app', 'Dates already written in this app', 'Both would be kept until you choose.'],
-  ['gratitude_doubled', 'Two or more gratitude rows on one date', ''],
-  ['gratitude_in_app', 'Gratitudes already written in this app', ''],
-  ['extras', 'Things this app can\'t import', 'For example tags, stickers, videos or unknown parts.'],
-  ['too_long', 'Very long text', 'One Google Sheets cell holds up to 50,000 characters.'],
-];
-const LOOK = [
-  ['overseas', 'Possibly shifted by an overseas trip', 'Written late at night or early in the morning, Malaysia time, beside an empty or doubled day.'],
-  ['late', 'Written more than 3 days from its date', 'Fine if you were catching up on older days.'],
-  ['title_break', 'Titles with more than one line', 'The lines would be kept.'],
-];
 
 // A long list that starts short.
 function longList(items, toNode) {
@@ -52,9 +28,6 @@ const flagLine = ({ date, title, text, suggest, otherDate, time }) => el('li', {
 
 function reportView(report) {
   const { counts, photos, years, flags } = report;
-  const table = (heads, rows) => el('div', { class: 'table' }, el('table', {},
-    el('thead', {}, el('tr', {}, heads.map((head) => el('th', { scope: 'col' }, head)))),
-    el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, typeof cell === 'number' ? number(cell) : cell)))))));
   const groups = (kinds) => kinds.map(([kind, title, about]) => {
     const items = flags.filter((flag) => flag.kind === kind);
     return items.length > 0 && section(title, kind === 'doubled' ? new Set(items.map((item) => item.date)).size : items.length, about, items, flagLine);
@@ -83,6 +56,7 @@ function reportView(report) {
       el('li', {}, el('b', {}, number(photos.count)), photos.count ? ` ${photos.count === 1 ? 'photo' : 'photos'}, ${megabytes(photos.bytes)}. About ${megabytes(photos.driveBytes)} in your Drive after shrinking` : ' photos'),
       el('li', {}, el('b', {}, number(counts.txt)), counts.txt === 1 ? ' diary entry in the TXT export' : ' diary entries in the TXT export'),
       el('li', {}, el('b', {}, number(counts.gratitudes)), counts.gratitudes === 1 ? ' gratitude day' : ' gratitude days')),
+    counts.imported > 0 && el('p', { class: 'hint' }, `${count(counts.imported, 'entry is', 'entries are')} already imported. Below is only what is new.`),
     report.repeats > 0 && el('p', { class: 'hint' }, `${count(report.repeats, 'older copy', 'older copies')} of the same entries left out. The newest copy is used.`),
     report.looksUnfinished && el('p', { class: 'warning' }, 'Many entries are only in the TXT export. The Dropbox backup may not be finished or fully downloaded.'),
     counts.entries > 0 && !counts.txt && el('p', { class: 'hint' }, 'No TXT export was chosen, so missing entries can\'t be spotted.'),
@@ -96,38 +70,57 @@ function reportView(report) {
     report.moods.length > 0 && table(['Mood', 'Entries', 'Dates to look at'], report.moods.map((mood) => [mood.code, mood.count, mood.dates.map(day).join(' · ')])));
 }
 
+// The report follows the Sheet: after importing or reviewing it is worked out again.
+function currentReport(app) {
+  const { backup } = app;
+  const { rows } = app.journal;
+  if (backup.rows?.entries !== rows.entries || backup.rows?.gratitude !== rows.gratitude || backup.rows?.log !== rows.log) {
+    backup.rows = rows;
+    // Every sync loads fresh rows. Unless one really changed, keep the page as it is.
+    const version = JSON.stringify([today(), ...Object.values(rows).map((list) => list.map((row) => [row.id ?? row.item, row.updated_at]))]);
+    if (version !== backup.version) {
+      backup.version = version;
+      backup.report = compareBackup(backup.found, { today: today(), rows });
+    }
+  }
+  return backup.report;
+}
+
 export function importView(app) {
-  let chosen = [];
-  let running = null;
+  const { importer } = app;
+  const connection = connectionLine(app);
+  let checking = null;
+  let shown = null;
   const message = el('p', { class: 'message warning', role: 'alert' });
   const list = el('p', { role: 'status' });
   const bar = el('progress', { max: 1, value: 0, 'aria-label': 'Progress' });
   const progressText = el('p', { role: 'status' });
   const results = el('div');
+  const importing = importProgress(app);
 
   const picker = (props) => el('input', {
     type: 'file', multiple: true, hidden: true, ...props,
     onchange(event) {
+      const chosen = app.backup?.chosen ?? [];
       const known = new Set(chosen.map((file) => `${file.name} ${file.size}`));
-      for (const file of event.target.files) {
-        const item = { name: file.webkitRelativePath || file.name, size: file.size, blob: async () => file };
-        if (!known.has(`${item.name} ${item.size}`)) chosen.push(item);
-      }
+      const added = [...event.target.files].map((file) => ({ name: file.webkitRelativePath || file.name, size: file.size, blob: async () => file }))
+        .filter((file) => !known.has(`${file.name} ${file.size}`));
       event.target.value = '';
       message.textContent = '';
-      app.importReport = null; // it no longer matches the chosen files
-      show();
+      app.backup = { chosen: [...chosen, ...added] }; // an earlier report no longer matches the files
+      update();
     },
   });
   const folder = picker({ webkitdirectory: true });
   const files = picker({ accept: '.zip,.txt,.csv,.json' });
 
   async function start() {
-    running = new AbortController();
-    const { signal } = running;
+    checking = new AbortController();
+    const { signal } = checking;
+    const { chosen } = app.backup;
     message.textContent = '';
-    app.importReport = null;
-    show();
+    app.backup = { chosen };
+    update();
     try {
       const found = await readBackup({
         files: chosen, photoTools, signal,
@@ -137,53 +130,62 @@ export function importView(app) {
           progressText.textContent = total ? `Checked ${number(done)} of ${count(total, 'zip file')}` : 'Checking…';
         },
       });
-      const report = compareBackup(found, {
-        today: today(), appDays: app.journal.listDays().map((item) => ({ date: item.date, hasDiary: hasDiary(item), hasGratitude: item.items.length > 0 })),
-      });
       if (signal.aborted) return;
-      const { entries, txt, gratitudes } = report.counts;
-      if (entries + txt + gratitudes + report.problems.length + report.skipped.length) app.importReport = report;
+      if (found.entries.length + found.txt.length + found.gratitudes.length + found.problems.length) app.backup = { chosen, found };
       else message.textContent = 'No diary backup was found in these files.';
     } catch (error) {
       if (signal.aborted) return;
       message.textContent = `The check stopped: ${error.message}`;
     }
-    running = null;
-    show();
+    checking = null;
+    update();
   }
   function stop() {
-    running?.abort();
-    running = null;
-    show();
+    checking?.abort();
+    checking = null;
+    update();
   }
 
   const button = (text, onclick, kind = 'quiet') => el('button', { type: 'button', class: kind, onclick }, text);
   const startButton = button('Start check', start, '');
-  const clear = button('Clear', () => { chosen = []; app.importReport = null; show(); }, 'link');
+  const clear = button('Clear', () => { app.backup = null; message.textContent = ''; update(); }, 'link');
   const choose = el('section', {},
     el('p', {}, 'Choose the folder with your Dropbox backup, and the TXT and CSV exports from your old apps. You can add them one after another.'),
     el('div', { class: 'choices' }, button('Choose a folder', () => folder.click()), button('Choose files', () => files.click())),
-    el('p', { class: 'hint' }, 'Your browser may ask if you want to "upload" the folder. That only lets this page read it. The check runs on this device, and nothing is uploaded or saved.'),
+    el('p', { class: 'hint' }, 'Your browser may ask if you want to "upload" the folder. That only lets this page read it. The check runs on this device and saves nothing. Importing is a separate step, and goes only to your own Google Drive.'),
     folder, files, list, el('div', { class: 'choices' }, startButton, clear), message);
   const progress = el('section', {}, bar, progressText,
     el('p', { class: 'hint' }, 'Keep this tab open. If you leave it for 5 minutes, the app locks and the check has to start again.'), button('Stop', stop));
 
-  function show() {
+  function update() {
+    connection.update();
+    importing.update();
+    const isImporting = ['running', 'paused'].includes(importer.state.status);
+    const chosen = app.backup?.chosen ?? [];
     const zips = chosen.filter((file) => /\.zip$/i.test(file.name)).length;
     const others = chosen.length - zips;
     list.textContent = chosen.length ? `Chosen: ${[zips && count(zips, 'zip file'), others && count(others, 'other file')].filter(Boolean).join(' and ')}.` : '';
-    startButton.hidden = !chosen.length;
-    clear.hidden = !chosen.length && !app.importReport;
-    choose.hidden = Boolean(running);
-    progress.hidden = !running;
-    results.replaceChildren(...(app.importReport && !running ? [reportView(app.importReport)] : []));
+    startButton.hidden = clear.hidden = !chosen.length;
+    startButton.className = app.backup?.found ? 'quiet' : '';
+    startButton.textContent = app.backup?.found ? 'Check again' : 'Start check';
+    choose.hidden = Boolean(checking) || isImporting;
+    progress.hidden = !checking;
+    importing.el.hidden = !isImporting;
+    results.hidden = Boolean(checking) || isImporting;
+    if (results.hidden) return;
+    const report = app.backup?.found ? currentReport(app) : null;
+    const state = [report, importer.state.status];
+    if (shown && state.every((value, i) => value === shown[i])) return;
+    shown = state;
+    results.replaceChildren(...(report ? [reportView(report)] : []), importSteps(app, report));
   }
 
-  show();
+  update();
   return {
     el: el('div', { class: 'page' },
-      el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back), el('h1', {}, 'Check old backup')),
-      el('main', { class: 'settings' }, choose, progress, results)),
-    destroy: () => running?.abort(),
+      el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back), el('h1', {}, 'Import old diary'), connection.el),
+      el('main', { class: 'settings importing' }, choose, progress, importing.el, results)),
+    update,
+    destroy: () => checking?.abort(),
   };
 }

@@ -4,6 +4,7 @@ import { AuthError } from './google-auth.js';
 import { ApiError, OfflineError } from './google-api.js';
 import { MissingSheetError } from './cloud.js';
 import { longDate } from './dates.js';
+import { HIDDEN } from './import-rows.js';
 
 const MAX_CELL = 50_000;
 const SAVE_DELAY_MS = 400;
@@ -55,6 +56,15 @@ function needsSaving(part, day, base) {
     || day.photos.some((photo) => photo.local) || photoIds(old.photos).join() !== photoIds(day.photos).join();
 }
 
+// updated_at stamps tell one save from another, on this device and others. Each is
+// newer than `after`, the row it replaces, and random microseconds keep two devices
+// that save in the same instant from sharing one.
+export function makeStamp(ms, after = 0) {
+  const time = new Date(Math.max(ms, after + 1)).toISOString();
+  const micros = String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0');
+  return time.replace('Z', `${micros}Z`);
+}
+
 export function createJournal({
   vault, cloud, hasToken, onChange = () => {}, now = () => new Date(), newId = () => crypto.randomUUID(),
 }) {
@@ -63,22 +73,16 @@ export function createJournal({
   let connected = false;
   let running = null;
   let runAgain = false;
+  let changing = null;
   let savingKey = null;
   let openKey = null;
   const docs = new Map(); // days being written or waiting to sync, plus the one on screen
   const timers = new Map();
   let writes = Promise.resolve();
 
-  // updated_at stamps tell one save from another, on this device and others. Each
-  // is newer than the row it replaces, and random microseconds keep two devices
-  // that save in the same instant from sharing one.
-  const newStamp = (doc) => {
-    const earlier = [doc.stamp, doc.base.entry?.updated_at, doc.base.gratitude?.updated_at]
-      .map((stamp) => Date.parse(stamp) || 0);
-    const time = new Date(Math.max(now().getTime(), ...earlier.map((ms) => ms + 1))).toISOString();
-    const micros = String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0');
-    return time.replace('Z', `${micros}Z`);
-  };
+  const newStamp = (doc) => makeStamp(now().getTime(), Math.max(
+    ...[doc.stamp, doc.base.entry?.updated_at, doc.base.gratitude?.updated_at].map((stamp) => Date.parse(stamp) || 0),
+  ));
 
   const setConnection = (state, message = '') => {
     connection = { state, message };
@@ -115,7 +119,7 @@ export function createJournal({
   function freeRows(list) {
     const { idField } = Object.values(PARTS).find((part) => part.list === list);
     const owned = new Set([...docs.values()].map((doc) => doc[idField]));
-    return (data?.[list] ?? []).filter((row) => !owned.has(row.id));
+    return (data?.[list] ?? []).filter((row) => !owned.has(row.id) && !HIDDEN.has(row.review_status));
   }
 
   function rowsFor(date, entryId) {
@@ -167,10 +171,10 @@ export function createJournal({
     for (const row of freeRows('entries')) {
       const gratitude = seen.has(row.date) ? null : gratitudeByDate.get(row.date);
       seen.add(row.date);
-      days.push({ date: row.date, entryId: row.id, status: 'saved', ...entryFields(row), ...gratitudeFields(gratitude) });
+      days.push({ date: row.date, entryId: row.id, status: 'saved', ...entryFields(row), ...gratitudeFields(gratitude), original: gratitude?.original_text ?? '' });
     }
     for (const [date, row] of gratitudeByDate) {
-      if (!seen.has(date)) days.push({ date, status: 'saved', ...entryFields(null), ...gratitudeFields(row) });
+      if (!seen.has(date)) days.push({ date, status: 'saved', ...entryFields(null), ...gratitudeFields(row), original: row.original_text });
     }
     for (const doc of waiting) {
       days.push({ ...entryFields(null), date: doc.date, entryId: doc.entryId, status: statusOf(doc), moods: doc.moods, title: doc.title, content: doc.content, photos: doc.photos, items: cleanItems(doc.items) });
@@ -386,15 +390,19 @@ export function createJournal({
   const stopsEverything = (error) => error instanceof AuthError || error instanceof OfflineError || error instanceof MissingSheetError
     || (error instanceof ApiError && (error.isRateLimit || error.status >= 500 || error.isDisabled));
 
+  async function connectOnce() {
+    if (!connected) {
+      await vault.savePlaces(await cloud.connect(await vault.loadPlaces()));
+      connected = true;
+    }
+    data ??= await cloud.load();
+  }
+
   async function runOnce() {
     if (!hasToken()) return setConnection('signed_out');
     setConnection('syncing');
     try {
-      if (!connected) {
-        await vault.savePlaces(await cloud.connect(await vault.loadPlaces()));
-        connected = true;
-      }
-      data ??= await cloud.load();
+      await connectOnce();
       for (const doc of [...docs.values()].filter(({ status }) => status === 'queued' || status === 'delete')) {
         savingKey = doc.key;
         onChange();
@@ -422,7 +430,40 @@ export function createJournal({
     }
   }
 
+  // For imports and reviews: changes several rows at once, all or none. Takes turns
+  // with syncing, so a copy loaded earlier can't replace the newer rows.
+  async function change(changes) {
+    while (running || changing) await (running ?? changing.catch(() => {}));
+    changing = (async () => {
+      if (!hasToken()) throw new AuthError('expired');
+      const ids = new Set(changes.filter(({ before }) => before).map(({ before }) => before.id));
+      if ([...docs.values()].some((doc) => doc.status !== 'clean' && (ids.has(doc.entryId) || ids.has(doc.gratitudeId)))) {
+        throw new Error('One of these days has changes on this device that are not saved yet. Open it and save it first.');
+      }
+      await connectOnce();
+      const result = await cloud.changeRows(changes);
+      if (result.status !== 'saved') return result;
+      const lists = { Entries: 'entries', Gratitude: 'gratitude', ImportLog: 'log' };
+      const keyOf = (tab, row) => (tab === 'ImportLog' ? row.item : row.id);
+      for (const [tab, list] of Object.entries(lists)) {
+        const mine = changes.filter((item) => item.tab === tab);
+        if (!mine.length) continue;
+        const rows = new Map((data[list] ?? []).map((row) => [keyOf(tab, row), row]));
+        for (const { before, after } of mine) {
+          if (after) rows.set(keyOf(tab, after), after);
+          else rows.delete(keyOf(tab, before));
+        }
+        data[list] = [...rows.values()];
+      }
+      await vault.saveData(data);
+      onChange();
+      return result;
+    })().finally(() => { changing = null; });
+    return changing;
+  }
+
   function sync() {
+    if (changing) return changing.catch(() => {}).then(sync);
     if (running) {
       runAgain = true;
       return running;
@@ -444,7 +485,7 @@ export function createJournal({
         docs.set(doc.key, doc);
       }
     },
-    open, close, edit, moveTo, isTaken, addPhoto, removePhoto, save, remove, discard, resolve, sync, flush, listDays, statusOf,
+    open, close, edit, moveTo, isTaken, addPhoto, removePhoto, save, remove, discard, resolve, change, sync, flush, listDays, statusOf,
     hasDiaryOn: (date) => listDays().some((day) => day.date === date && hasDiary(day)),
     // Text typed into an unsaved new day can follow the writer to another date.
     canCarry: (doc) => !hasBase(doc) && !doc.tried.length && !isEmpty(doc),
@@ -454,6 +495,8 @@ export function createJournal({
     get isLoaded() { return Boolean(data); },
     get unreadable() { return data?.unreadable ?? 0; },
     get moods() { return data?.moods ?? []; },
+    // The Sheet's rows as they are, for importing and reviewing.
+    get rows() { return { entries: data?.entries ?? [], gratitude: data?.gratitude ?? [], log: data?.log ?? [] }; },
 
     async photoBlob(photo, size) {
       const id = size === 'thumb'

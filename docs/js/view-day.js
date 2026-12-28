@@ -28,6 +28,17 @@ export function dayView(app, route) {
   let newer = null;
   let shown = '';
 
+  let showsOriginal = false;
+
+  // Imported gratitudes keep the text as it was typed in the old app.
+  function gratitudes() {
+    const canSwitch = day.original && day.original.trim() !== day.items.join('\n');
+    const isOriginal = canSwitch && showsOriginal;
+    return el('section', {}, el('h2', {}, 'Grateful for'),
+      isOriginal ? el('p', { class: 'text' }, day.original) : el('ol', {}, day.items.map((item) => el('li', {}, item))),
+      canSwitch && el('button', { type: 'button', class: 'link', onclick() { showsOriginal = !showsOriginal; build(); } }, isOriginal ? 'Show as a list' : 'Show original text'));
+  }
+
   const openDay = (other) => other && app.go({ view: 'day', date: other.date, entryId: other.entryId }, { replace: true });
   const olderButton = iconButton('back', 'Older entry', () => openDay(older));
   const newerButton = iconButton('next', 'Newer entry', () => openDay(newer));
@@ -48,7 +59,7 @@ export function dayView(app, route) {
       day.photos.length > 0 && el('div', { class: `reading-photos${day.photos.length === 1 ? ' single' : ''}` },
         day.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => viewPhotos(app, day.photos, i) },
           photoImage(app, photo, day.photos.length === 1 ? 'full' : 'thumb', '')))),
-      day.items.length > 0 && el('section', {}, el('h2', {}, 'Grateful for'), el('ol', {}, day.items.map((item) => el('li', {}, item)))),
+      day.items.length > 0 && gratitudes(),
     ].filter(Boolean));
   }
 

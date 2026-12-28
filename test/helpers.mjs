@@ -34,10 +34,11 @@ export async function device(google, { db = memoryDb(), signedIn = true } = {}) 
   if (await vault.isSetUp()) await vault.unlock(PIN);
   else await vault.setUp(PIN, ACCOUNT);
   const api = createApi({ auth, fetch: google.fetch, sleep: async () => {} });
-  const journal = createJournal({ vault, cloud: createCloud({ api }), hasToken: () => session.signedIn });
+  const cloud = createCloud({ api });
+  const journal = createJournal({ vault, cloud, hasToken: () => session.signedIn });
   await journal.start();
   if (session.signedIn) await journal.sync();
-  return { db, session, vault, journal, api };
+  return { db, session, vault, journal, api, cloud };
 }
 
 export async function write(journal, date, changes) {

@@ -12,6 +12,10 @@ import { dayView } from './view-day.js';
 import { editorView } from './view-editor.js';
 import { settingsView } from './view-settings.js';
 import { importView } from './view-import.js';
+import { reviewView } from './view-review.js';
+import { createImporter } from './import-run.js';
+import { createReview } from './import-review.js';
+import { preparePhoto, withImageType } from './photos.js';
 import { lockView, setupView } from './view-lock.js';
 
 const LOCK_AFTER_MS = 5 * 60_000;
@@ -27,11 +31,15 @@ const AUTH_MESSAGES = {
   expired: 'Your Google sign-in has expired.',
 };
 
+// "mood_basic_002" from the old app reads as "Old mood 002" until it is given a meaning.
+const oldMoodName = (id) => (id.startsWith('mood_') ? `Old mood ${id.slice(5).replace(/^basic_/, '').replaceAll('_', ' ')}` : id);
+
 const root = document.getElementById('app');
 const photoUrls = new Map();
 let auth = null;
 let view = null;
 let unlocked = false;
+let isCovered = false; // the PIN screen is up while an import carries on behind it
 let hiddenAt = 0;
 let lockTimer;
 let lastSync = 0;
@@ -49,7 +57,10 @@ const hasToken = () => Boolean(auth?.hasToken());
 
 const vault = createVault({ db: await openDb() });
 const api = createApi({ auth: authNow });
-const journal = createJournal({ vault, cloud: createCloud({ api }), hasToken, onChange: () => view?.update?.() });
+const onChange = () => view?.update?.();
+const cloud = createCloud({ api });
+const journal = createJournal({ vault, cloud, hasToken, onChange });
+const importer = createImporter({ vault, cloud, journal, onChange, preparePhoto: async (blob) => preparePhoto(await withImageType(blob)) });
 
 function show(next) {
   view?.destroy?.();
@@ -67,6 +78,7 @@ function render(route) {
   else if (route.view === 'calendar') show(calendarView(app));
   else if (route.view === 'settings') show(settingsView(app));
   else if (route.view === 'import') show(importView(app));
+  else if (route.view === 'review') show(reviewView(app));
   else show(Object.assign(homeView(app), { isHome: true }));
   window.scrollTo(0, view.isHome ? homeScroll : 0);
 }
@@ -83,7 +95,8 @@ function prepareGoogle() {
 }
 
 const app = {
-  vault, journal, authMessage: '', email: '', places: null, importReport: null,
+  vault, journal, authMessage: '', email: '', places: null, backup: null,
+  importer, review: createReview({ journal }), listPhotoIds: cloud.listPhotoIds,
 
   describe(error) {
     if (error instanceof AuthError) return AUTH_MESSAGES[error.code] ?? `Google sign-in failed (${error.message}).`;
@@ -145,7 +158,7 @@ const app = {
   },
   moodsOf: (day) => day.moods.map(app.mood),
   mood: (id) => (id ? journal.moods.find((mood) => mood.mood_id === id) ?? app.moods().find((mood) => mood.mood_id === id)
-    ?? { mood_id: id, emoji: '', label: id } : null),
+    ?? { mood_id: id, emoji: '', label: oldMoodName(id) } : null),
 
   photoUrl(photo, size) {
     const key = `${size} ${photo.id ?? photo.local}`;
@@ -161,10 +174,15 @@ const app = {
 
   async unlock(pin) {
     const result = await vault.unlock(pin);
-    if (result.ok) await enter();
+    if (result.ok && isCovered) {
+      isCovered = false;
+      unlocked = true;
+      render(history.state ?? { view: 'home' });
+    } else if (result.ok) await enter();
     return result;
   },
   async forgotPin() {
+    if (isCovered) return location.reload(); // ends the import first, because a new PIN clears this device
     show(setupView(app, { reset: true, unsynced: await vault.countUnsynced() }));
   },
   async signInForSetup(reset) {
@@ -183,8 +201,14 @@ const app = {
     await enter();
   },
   // Reloading is the surest way to clear the diary, key and token from memory.
-  async lock() {
+  // During an import the PIN screen goes on top instead, so the import can finish.
+  async lock({ isForced = false } = {}) {
     unlocked = false;
+    if (importer.isRunning && !isForced) {
+      document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
+      isCovered = true;
+      return show(await lockView(app));
+    }
     document.body.hidden = true;
     await journal.flush().catch(() => {});
     location.reload();
@@ -200,7 +224,7 @@ const app = {
 
 async function enter() {
   // Only one tab may use the diary at a time. The newest wins and older ones lock.
-  navigator.locks?.request('mydiary-open', { steal: true }, () => new Promise(() => {})).catch(() => app.lock());
+  navigator.locks?.request('mydiary-open', { steal: true }, () => new Promise(() => {})).catch(() => app.lock({ isForced: true }));
   await journal.start();
   app.email = (await vault.loadProfile()).email;
   app.places = await vault.loadPlaces();
@@ -223,7 +247,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     hiddenAt = Date.now();
     journal.flush();
-    lockTimer = setTimeout(app.lock, LOCK_AFTER_MS);
+    lockTimer = setTimeout(() => app.lock(), LOCK_AFTER_MS);
   } else if (Date.now() - hiddenAt >= LOCK_AFTER_MS) {
     app.lock();
   } else if (hasToken() && Date.now() - lastSync > REFRESH_AFTER_MS) {
@@ -233,6 +257,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+window.addEventListener('beforeunload', (event) => { if (unlocked && importer.isRunning) event.preventDefault(); });
 window.addEventListener('online', () => { if (unlocked && hasToken()) app.sync(); });
 
 setInterval(() => {

@@ -68,7 +68,7 @@ test('gratitudes are split into items and the original is kept', async () => {
   const first = 'saw a lighthouse. it was tall\r\n\r\nflew a kite. it stayed up. \r\n\r\nsoup for dinner';
   const { entries } = readGratitudeCsv(gratitudeCsv([['2026-12-26', first], ['2026-12-25', 'read a "long" book, twice\n\nwatered the plants. ']]));
   assert.deepEqual(entries.map((entry) => entry.items.length), [3, 2]);
-  assert.equal(entries[0].original, first);
+  assert.equal(entries[0].original, first.replaceAll('\r\n', '\n'));
   const withBom = await read([text('g.csv', `\uFEFF${gratitudeCsv([['2026-12-26', first]])}`)]);
   assert.equal(withBom.gratitudes.length, 1);
   assert.equal(entries[1].items[0], 'read a "long" book, twice');
@@ -154,7 +154,7 @@ test('smaller things are flagged without a wrong alarm', async () => {
       { date: '2026-11-05', time: '23:30' }, { date: '2026-11-09', created: malaysia('2026-11-20') },
     ]),
     text('g.csv', gratitudeCsv([['2026-11-01', 'a'], ['2026-11-01', 'b'], ['2026-11-02', 'c'], ['bad', 'd']])),
-  ], { appDays: [{ date: '2026-11-01', hasDiary: true, hasGratitude: false }, { date: '2026-11-02', hasDiary: false, hasGratitude: true }] });
+  ], { rows: { entries: [{ id: 'a', date: '2026-11-01', source: 'app' }], gratitude: [{ id: 'b', date: '2026-11-02', source: 'app' }], log: [] } });
   assert.deepEqual(flagsOf(report, 'overseas').map((flag) => [flag.date, flag.suggest]), [['2026-11-03', '2026-11-02'], ['2026-11-05', '2026-11-06']]);
   assert.deepEqual(flagsOf(report, 'late').map((flag) => flag.otherDate), ['2026-11-20']);
   assert.deepEqual(['title_break', 'in_app', 'gratitude_doubled', 'gratitude_in_app'].map((kind) => flagsOf(report, kind).map((flag) => flag.date)), [['2026-11-04'], ['2026-11-01'], ['2026-11-01'], ['2026-11-02']]);

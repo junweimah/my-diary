@@ -282,3 +282,36 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
 .findings li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .findings .hint, .suggest { display: block; margin: 0; }
 .suggest { color: var(--accent); font-size: 0.9375rem; }
+.good { color: var(--accent); font-weight: 600; }
+.report .reminder { margin: 0; }
+.importing > div > .report + .report { margin-top: 1.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.report > button:not(.link) { justify-self: start; }
+.picks label { display: flex; gap: 0.75rem; cursor: pointer; }
+.picks input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.2rem 0 0; accent-color: var(--accent); }
+.add-date input { min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--raised); }
+
+/* ---- reviewing imported entries ---- */
+.reviewing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.reviewing .reminder, .reviewing p, .reviewing h2, .reviewing h3 { margin: 0; }
+.review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; justify-items: start; }
+.review > * { width: 100%; }
+.review > button { width: auto; }
+.review-head { display: flex; align-items: center; justify-content: space-between; }
+.reviewing .filters select { max-width: 100%; }
+.review-head .link { min-height: 2.75rem; }
+.reason + .reason { margin-top: 0.75rem; }
+.reason h2 { color: var(--attention); }
+.strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; line-height: 1.35; }
+.strip li { display: grid; align-content: start; gap: 0.25rem; padding: 0.5rem; border: 1px solid transparent; border-radius: 0.625rem; background: var(--raised); }
+.strip span { display: -webkit-box; overflow: hidden; color: var(--muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.strip .nothing { border: 1px dashed var(--line); background: none; }
+.strip .suggested { border: 1px dashed var(--accent); }
+.strip .here { border-color: var(--text); }
+.review-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; justify-items: start; padding: 1rem; border-radius: 0.75rem; background: var(--raised); }
+.review-entry > * { max-width: 100%; }
+.review-entry .reading-photos { width: 100%; }
+.review-entry .text { white-space: pre-wrap; }
+.review-entry ol { margin: 0; padding-left: 1.5rem; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.wide-dialog { width: min(42rem, calc(100vw - 1rem)); }
+.findings .link { text-align: left; }
