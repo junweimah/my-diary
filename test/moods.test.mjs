@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { groupBackground, groupsOf, MOOD_GROUPS, STARTER_MOODS } from '../docs/js/moods.js';
 
 test('every starter mood has exactly one colour group', () => {
-  assert.deepEqual(MOOD_GROUPS.flatMap((group) => group.moods).sort(), STARTER_MOODS.map(([id]) => id).sort());
+  const grouped = MOOD_GROUPS.flatMap((group) => group.moods);
+  for (const [id] of STARTER_MOODS) assert.equal(grouped.filter((other) => other === id).length, 1, id);
 });
 
 test('a day gets each group once, and unknown moods get none', () => {

@@ -33,7 +33,7 @@ window.fake = {
   async seed(years = 6) {
     const [sheet] = Object.values(google.state.sheets);
     const rows = (title) => sheet.find((tab) => tab.title === title).rows;
-    const moods = ['calm', 'grateful,calm', 'tired', '', 'excited,loved,proud', 'stressed'];
+    const moods = ['calm', 'grateful,calm', 'tired', '', 'excited,loved,joyful', 'stressed'];
     const stamp = '2020-01-01T00:00:00.000Z';
     const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
     const context = canvas.getContext('2d');

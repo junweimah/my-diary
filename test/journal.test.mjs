@@ -13,7 +13,34 @@ test('first run creates one folder and Sheet, and a second device reuses them', 
   assert.deepEqual(tags, ['photos', 'root', 'sheet']);
   const [sheet] = Object.values(google.state.sheets);
   assert.deepEqual(sheet.map((tab) => tab.title), ['Entries', 'Gratitude', 'Moods', 'Settings', 'ImportLog']);
-  assert.equal(google.tab('Moods').length, 10);
+  assert.equal(google.tab('Moods').length, 11);
+});
+
+test('an earlier diary gets the new moods once, and later changes by hand stay', async () => {
+  const google = createFakeGoogle();
+  await device(google);
+  // Put the Sheet back to how earlier versions made it, with one mood renamed by hand.
+  const [sheet] = Object.values(google.state.sheets);
+  const rows = (title) => sheet.find((tab) => tab.title === title).rows;
+  const [header] = rows('Moods');
+  rows('Moods').splice(0, Infinity, header, ['calm', '😌', 'Peaceful', '', '2', 'yes'], ['proud', '😎', 'Proud', '', '4', 'yes']);
+  rows('Settings').splice(2, 1);
+
+  const phone = await device(google);
+  assert.deepEqual(google.tab('Moods').map((row) => [row.mood_id, row.label, row.active]), [
+    ['calm', 'Peaceful', 'yes'], ['proud', 'Proud', 'no'], ['happy', 'Happy', 'yes'], ['joyful', 'Joyful', 'yes'],
+  ]);
+  assert.equal(phone.journal.moods.length, 4);
+
+  rows('Moods').splice(2, 2, ['proud', '😎', 'Proud', '', '4', 'yes']); // Proud back on, Happy removed
+  const before = JSON.stringify(rows('Moods'));
+  await device(google);
+  assert.equal(JSON.stringify(rows('Moods')), before);
+
+  rows('Settings').splice(0, Infinity, ['my notes']); // rearranged by hand: skipped, and the diary still works
+  const other = await device(google);
+  assert.equal(JSON.stringify(rows('Moods')), before);
+  assert.equal(other.journal.connection.state, 'ok');
 });
 
 test('formulas, emoji, Chinese text, line breaks and long text survive', async () => {

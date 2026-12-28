@@ -1,7 +1,7 @@
 // Where the diary lives in Google Drive: one Sheet plus a Photos folder.
 import { ApiError } from './google-api.js';
 import { isDate } from './dates.js';
-import { STARTER_MOODS } from './moods.js';
+import { MOODS_VERSION, moodUpdates, STARTER_MOODS } from './moods.js';
 import { HIDDEN } from './import-rows.js';
 
 export const COLUMNS = {
@@ -25,7 +25,7 @@ export class MissingSheetError extends Error {
 }
 
 // The column that tells rows apart in each tab.
-const KEY = { Entries: 'id', Gratitude: 'id', ImportLog: 'item' };
+const KEY = { Entries: 'id', Gratitude: 'id', Moods: 'mood_id', Settings: 'key', ImportLog: 'item' };
 
 const columnLetter = (index) => String.fromCharCode(65 + index);
 
@@ -42,7 +42,7 @@ function toObjects([header = [], ...rows]) {
 function newTabRequests() {
   const rows = {
     Moods: STARTER_MOODS.map(([id, emoji, label], i) => [id, emoji, label, '', String(i + 1), 'yes']),
-    Settings: [['data_version', DATA_VERSION]],
+    Settings: [['data_version', DATA_VERSION], ['moods_version', MOODS_VERSION]],
   };
   return Object.entries(COLUMNS).flatMap(([title, header], index) => {
     const sheetId = 1001 + index;
@@ -104,6 +104,12 @@ export function createCloud({ api }) {
     tabs = Object.fromEntries(current.map((tab) => [tab.title, tab.id]));
     places = { folder, sheet, photos };
     monthFolders.clear();
+    if (tabs.Moods && tabs.Settings) {
+      const [moods, settings] = await api.readRanges(sheet, ['Moods', 'Settings']);
+      // Skipped if someone has rearranged these tabs: the diary itself still works.
+      const isUsual = [['Moods', moods], ['Settings', settings]].every(([tab, rows]) => COLUMNS[tab].every((name) => rows[0]?.includes(name)));
+      if (isUsual) await changeRows(moodUpdates(toObjects(moods), toObjects(settings)));
+    }
     return places;
   }
 
@@ -116,7 +122,7 @@ export function createCloud({ api }) {
     return {
       entries: entries.filter(isReadable),
       gratitude: gratitude.filter(isReadable),
-      moods, log,
+      moods: moods.filter((row, i) => moods.findIndex((other) => other.mood_id === row.mood_id) === i), log,
       unreadable: [...entries, ...gratitude].filter((row) => !isReadable(row)).length,
     };
   }
