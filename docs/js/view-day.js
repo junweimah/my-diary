@@ -2,7 +2,7 @@
 import { longDate, shortDate } from './dates.js';
 import { ask, connectionLine, el, iconButton, photoImage, statusText } from './ui.js';
 
-async function viewPhotos(app, photos, start) {
+export async function viewPhotos(app, photos, start) {
   let index = start;
   while (index !== null) {
     const at = index;

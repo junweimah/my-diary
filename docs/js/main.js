@@ -18,6 +18,7 @@ import { createShell } from './shell.js';
 import { createExporter } from './export.js';
 import { createImporter } from './import-run.js';
 import { createReview } from './import-review.js';
+import { createUnusedPhotos } from './unused-photos.js';
 import { preparePhoto, withImageType } from './photos.js';
 import { lockView, setupView } from './view-lock.js';
 
@@ -110,6 +111,7 @@ function prepareGoogle() {
 const app = {
   vault, journal, authMessage: '', email: '', places: null, backup: null,
   importer, review: createReview({ journal }), listPhotoIds: cloud.listPhotoIds,
+  unusedPhotos: createUnusedPhotos({ journal, cloud, vault }),
 
   describe(error) {
     if (error instanceof AuthError) return AUTH_MESSAGES[error.code] ?? `Google sign-in failed (${error.message}).`;

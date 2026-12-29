@@ -490,6 +490,8 @@ export function createJournal({
     // Text typed into an unsaved new day can follow the writer to another date.
     canCarry: (doc) => !hasBase(doc) && !doc.tried.length && !isEmpty(doc),
     hasBase,
+    // Photos already in Drive for days that are not fully saved from this device.
+    draftPhotoIds: () => [...docs.values()].flatMap((doc) => photoIds(doc.photos)),
     setSignedOut: () => setConnection('signed_out'),
     get connection() { return connection; },
     get isLoaded() { return Boolean(data); },

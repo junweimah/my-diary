@@ -177,7 +177,7 @@ export function importView(app) {
     results.hidden = Boolean(checking) || isImporting;
     if (results.hidden) return;
     const report = app.backup?.found ? currentReport(app) : null;
-    const state = [report, importer.state.status];
+    const state = [report, importer.state.status, app.journal.rows.log.length > 0];
     if (shown && state.every((value, i) => value === shown[i])) return;
     shown = state;
     results.replaceChildren(...(report ? [reportView(app, report)] : []), importSteps(app, report));

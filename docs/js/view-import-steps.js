@@ -5,6 +5,7 @@ import { compareBackup } from './import-check.js';
 import { entryRowId } from './import-rows.js';
 import { canImport, pickTrial } from './import-run.js';
 import { verifyBackup } from './import-verify.js';
+import { unusedPhotosPanel } from './view-unused-photos.js';
 
 const button = (text, onclick, kind = 'quiet') => el('button', { type: 'button', class: kind, onclick }, text);
 const nameOf = (entry) => (entry.title || entry.content || 'Photos').replace(/\s+/g, ' ').slice(0, 80);
@@ -62,7 +63,7 @@ function verifyResult(result, waiting, report) {
     list('Photos missing from Drive', result.lostPhotos, 'The entry is there, but a photo file is not. Look in Drive\'s trash.'),
     result.changed > 0 && el('p', { class: 'hint' }, `${count(result.changed, 'item was', 'items were')} moved, merged or edited by you since importing. That is fine.`),
     result.removed > 0 && el('p', { class: 'hint' }, `${count(result.removed, 'item was', 'items were')} merged into another or deleted by you, so totals can be lower.`),
-    result.unusedFiles > 0 && el('p', { class: 'hint' }, `${count(result.unusedFiles, 'photo file')} in Drive ${result.unusedFiles === 1 ? 'is' : 'are'} not used by any entry.`));
+    result.unusedFiles > 0 && el('p', { class: 'hint' }, `${count(result.unusedFiles, 'photo file')} in Drive ${result.unusedFiles === 1 ? 'is' : 'are'} not used by any entry. See Unused photos below.`));
 }
 
 // Built again whenever the report changes.
@@ -109,8 +110,9 @@ export function importSteps(app, report) {
         await journal.sync();
       }), 'quiet danger-text'));
   }
+  const unusedPhotos = journal.rows.log.length > 0 && unusedPhotosPanel(app, attempt);
   if (!report) {
-    steps.append(message);
+    steps.append(...[unusedPhotos, message].filter(Boolean));
     return steps;
   }
 
@@ -200,6 +202,6 @@ export function importSteps(app, report) {
         }
       }), left ? 'quiet' : ''), result);
   }
-  steps.append(message);
+  steps.append(...[unusedPhotos, message].filter(Boolean));
   return steps;
 }

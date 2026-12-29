@@ -5,6 +5,7 @@ export const newState = () => ({ files: {}, sheets: {}, nextId: 1, clock: 0 });
 
 const reply = (status, body) => new Response(body instanceof Blob ? body : JSON.stringify(body), { status });
 const failure = (status, reason) => reply(status, { error: { status: reason, errors: [{ reason }] } });
+const checksum = (text) => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, text.length).toString(16);
 const columnIndex = (letter) => letter.charCodeAt(0) - 65;
 
 export function createFakeGoogle(state = newState()) {
@@ -12,8 +13,9 @@ export function createFakeGoogle(state = newState()) {
   const blobs = new Map();
   const makeId = () => `fake-${state.nextId++}`;
 
-  function addFile(id, { name, mimeType, parents = [], appProperties = {} }) {
-    state.files[id] = { id, name, mimeType, parents, appProperties, trashed: false, createdTime: state.clock++ };
+  function addFile(id, { name, mimeType, parents = [], appProperties = {}, md5Checksum }) {
+    const createdTime = new Date(Date.UTC(2020, 0, 1) + state.clock++).toISOString();
+    state.files[id] = { id, name, mimeType, parents, appProperties, md5Checksum, trashed: false, createdTime };
     if (mimeType === 'application/vnd.google-apps.spreadsheet') state.sheets[id] = [{ id: 0, title: 'Sheet1', rows: [] }];
     return reply(200, { id });
   }
@@ -89,7 +91,7 @@ export function createFakeGoogle(state = newState()) {
     if (state.files[metadata.id]) return failure(409, 'fileIdInUse');
     const type = media.match(/Content-Type: (\S+)/)[1];
     blobs.set(metadata.id, new Blob([Uint8Array.from(body(media), (char) => char.charCodeAt(0))], { type }));
-    return addFile(metadata.id, { ...metadata, mimeType: type });
+    return addFile(metadata.id, { ...metadata, mimeType: type, md5Checksum: checksum(body(media)) });
   }
 
   async function drive(path, params, init, method) {
@@ -103,7 +105,7 @@ export function createFakeGoogle(state = newState()) {
       const tag = q.match(/value='([^']+)'/)[1];
       const files = Object.values(state.files)
         .filter((file) => file.appProperties.mydiary === tag && !(q.includes('trashed=false') && file.trashed))
-        .sort((a, b) => a.createdTime - b.createdTime);
+        .sort((a, b) => (a.createdTime < b.createdTime ? -1 : a.createdTime > b.createdTime ? 1 : 0));
       const from = Number(params.get('pageToken') ?? 0);
       const to = from + Math.min(Number(params.get('pageSize')), hooks.pageSize);
       return reply(200, { files: files.slice(from, to), ...(to < files.length && { nextPageToken: String(to) }) });

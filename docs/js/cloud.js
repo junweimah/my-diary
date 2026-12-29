@@ -273,9 +273,12 @@ export function createCloud({ api }) {
     await api.uploadFile({ id: thumbId, name: `${name}_small.${ending(thumb.type)}`, tag: 'thumb', parent, blob: thumb });
   }
 
+  const listPhotoFiles = async () => (await Promise.all(['photo', 'thumb'].map(api.listFiles))).flat();
+
   return {
     connect, load, saveRow, deleteRow, changeRows, savePhoto,
-    listPhotoIds: async () => new Set((await Promise.all(['photo', 'thumb'].map(api.listIds))).flat()),
+    listPhotoFiles,
+    listPhotoIds: async () => new Set((await listPhotoFiles()).map(({ id }) => id)),
     newFileIds: api.newFileIds,
     downloadPhoto: api.downloadFile,
     trashPhoto: api.trashFile,

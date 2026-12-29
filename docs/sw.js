@@ -2,10 +2,10 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}aed6397346ef`;
+const CACHE = `${PREFIX}44195c0d5450`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
-  "css/app.css": "03b7fa23ad6e7d6988b2885dabea60d9b2711a8259b8c54e2447db99ede50de6",
+  "css/app.css": "afc6aacf0b305355322a3ebdb847933d8a8f785dbb6fc0c008c9ae0dfbe8e23a",
   "fonts/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
   "fonts/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
   "fonts/lora-latin-ext.woff2": "69106bfe3e8d32ceed93948e122c005df7777ba7140cef5a15405262959f39df",
@@ -15,13 +15,13 @@ const FILES = {
   "icons/icon-maskable-512.png": "5291a5c8e8f5ab8187971ddd8769d289e8e8bc4b1802412beadba50acdc40ac0",
   "icons/icon.svg": "0f2cb5312fd2d26ed8e3b67af4312fcf79c46fa16622f7d6d5bc631c91d50a76",
   "index.html": "e49abfabd792d710a078290fbcb15c809797eb11e612ff228bd3c07060969cb9",
-  "js/cloud.js": "98f762a488a11f6edcd977433af3cbd9f6bacf44c2f96a13684968932838368c",
+  "js/cloud.js": "5787919c8c7606ba1b4c72bb4a86b9b6d55fcde1a569ad3fedba7a364abe140f",
   "js/config.js": "3cf8472dca2c38c45c875cf1ad504e079b1f692c79deaf6750e02a0e36fe1c55",
   "js/crypto.js": "546c1f4503336f529522823d6c24141496b3fc6801a15e3b24ab747882fb632c",
   "js/dates.js": "8a13c64a6009fc64ab7d8a05ddf7a7630df5fa59a572fc425f39c80cb4c6709c",
   "js/export-zip.js": "8282ba473245046c204e3016bf64a1b8b5fbdecd85c084e867ca5b47d4829f60",
   "js/export.js": "2669436d150202aea0079da984eefb6ac1588f8e2045347655077658c3c20bc3",
-  "js/google-api.js": "8e8ab05266f937bf09000bb10c813a172d8145e116ad8f63008835e77188124d",
+  "js/google-api.js": "b4cd8a255e4279075a8954a9c7797307b042921c04a12ac0b3ba15d1ba5b2a6f",
   "js/google-auth.js": "fbd58ba09065d46c575d12cdeda91665b492743a0cc7858524976c87a777d306",
   "js/import-check.js": "04e7cddc959ffbe9228ac252844659dd2f674249e7af8b0f2a07ddbc94bd23fe",
   "js/import-read.js": "ef5ac69c1b1095f272ea71af5b95a20288e7d03453eb10638e0d4c6b3dc649dd",
@@ -30,9 +30,9 @@ const FILES = {
   "js/import-run.js": "bb41f27ace2e631e1100088ddb61f45d1164f8f19fa0fdd4eefdd9a80f68d99d",
   "js/import-verify.js": "868ba46b071d6d38bf780c11b3de0acb56a319d312141f41159bb292fbd5cc5f",
   "js/import-zip.js": "16a62fdf27d0702702d0e94bc6c10f5919e26c84954bac47df469a700306996f",
-  "js/journal.js": "afc4958dfbe6bc99026663613d51d629f921b589253cb31a53847c2c64897c1e",
+  "js/journal.js": "d410a656d56ddeab462b941a430c1a283e1b07d5f8ffcb5411c727a50c3b20bf",
   "js/local-db.js": "44e8c06f19b290f4ccccb89876296df42cfcafd466204d5b85638300f3ce1928",
-  "js/main.js": "60ffd033d0b52758178af3b858efe9dd8591ca21c2ec4b4aaabb942f4c810205",
+  "js/main.js": "14a5504992fdda353947374faadf44cd2604befd16fd04762f2692741d99ae8d",
   "js/moods.js": "3ae6c3d814803acd42a5f5775433784b671346cac77cb8e78b223b5063cee22b",
   "js/photos.js": "5911fede4ddc210492ab163b32c43d618a2486619bd748ece77a5c0c97b843cb",
   "js/search.js": "739371b49bff8d8f791a41f349a548ec940c23df5fc17f0331a1c82eb0f7e6c3",
@@ -40,17 +40,19 @@ const FILES = {
   "js/stats.js": "d3bcf5722cca4ab37098ee40f2d1769180a5e5c14fc0c14758e1ebeb7e2a100c",
   "js/theme.js": "5ea2b323b15a67b5205d4e83684fc33984b70acfe05368567a4f0bbaf2adb19d",
   "js/ui.js": "002653b2dac6908ae3b9740f763d040e963ec9f7c5289bc16f82d9b77528d291",
+  "js/unused-photos.js": "cc343a4f903d860cf8239d8ba6c24636722558fc5dc3c5d3e0a848c512f18d15",
   "js/vault.js": "fcaed1f924d69130758bff7d9b887f13d4026605a9fc48cfad78690fc39508dd",
   "js/view-calendar.js": "4449522ba517436e8c323a64b9039b93d757559e868831e2b59727f6d0f14479",
-  "js/view-day.js": "23d9c1bf21037eb705e2edabb66bcd02ee8323cd1d4b0e29e3adfacb139beb39",
+  "js/view-day.js": "c49e73ad83ce9c1c318a4f8d2dfaa29057c801c11af76c5ec7a686b1cdfdb3af",
   "js/view-editor.js": "b2638075a6979e0cf8f293ade74ed7f9243f7e89f178aae9fc2fe611421d3280",
   "js/view-home.js": "487f7e7d1c68cc78d48ebfec4ec95ee6949a828dde0624586997b1b78499c45f",
-  "js/view-import-steps.js": "71fcafad7c841e3971efcc7d9059421a235a6946a8965eac449ce45d2acd8a27",
-  "js/view-import.js": "a9ac1a253a6f7c0bcf3f427126f777609cc3f5f5cf5674b28deea50b019d0d02",
+  "js/view-import-steps.js": "c58185bd025bfdabe8002be88410f25f1cc00db2857027446202183981cd0374",
+  "js/view-import.js": "62f211a0eeacdf01f76b630360eb0f0b53a020204f0462199b3e67afce841b50",
   "js/view-lock.js": "e84372d626ec6690560c29584fd6ac39f440675115d686d3c1bb053eccc504b2",
   "js/view-review.js": "c11ebafcbe513a08441e5abd034aef670bb878aae4a45c46f97064f665f8e15a",
   "js/view-settings.js": "2836ecbce416c1e04204e472e6251397ba058218a5ef9fcf24e22844e575608e",
-  "js/view-stats.js": "d02bda5d95ca024724e2e42d042d1ccd943471f8a3bcd621452c2ecefda8003d"
+  "js/view-stats.js": "d02bda5d95ca024724e2e42d042d1ccd943471f8a3bcd621452c2ecefda8003d",
+  "js/view-unused-photos.js": "73694babbc0ac664487b2df1172566fcf862798c1fcc5eb54d1e315942e917c5"
 };
 
 async function fetchChecked(path, expected) {

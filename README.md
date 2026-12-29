@@ -40,6 +40,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 2. **Try a few.** About 10 entries are picked for you, and you can change them. Look at them in the app. **Remove trial data** takes them out again.
 3. **Import everything.** You can pause and continue. If the page closes or the connection drops, choose the same files again and it carries on where it stopped. Nothing is imported twice, and entries you have edited are not overwritten.
 4. **Final check.** Reads the diary back from Google and compares it with the backup, entry by entry.
+5. **Unused photos.** Lists photos in your Drive that no entry uses, for example after an import was interrupted. You choose which ones go to Google Drive's trash, where you can restore them for 30 days. This works without choosing the backup files again.
 
 Good to know:
 

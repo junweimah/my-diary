@@ -88,17 +88,17 @@ export function createApi({
       return files;
     },
     // Every file with this tag, however many there are.
-    async listIds(tag) {
-      const ids = [];
+    async listFiles(tag) {
+      const files = [];
       let pageToken;
       do {
         const page = await getJson(`${DRIVE}/files?${query({
-          q: `${tagged(tag)} and trashed=false`, pageSize: 1000, fields: 'nextPageToken,files(id)', ...(pageToken && { pageToken }),
+          q: `${tagged(tag)} and trashed=false`, pageSize: 1000, fields: 'nextPageToken,files(id,name,createdTime,md5Checksum)', ...(pageToken && { pageToken }),
         })}`);
-        ids.push(...page.files.map(({ id }) => id));
+        files.push(...page.files);
         pageToken = page.nextPageToken;
       } while (pageToken);
-      return ids;
+      return files;
     },
     getFile: (id) => getJson(`${DRIVE}/files/${id}?fields=id,trashed`),
     async createFile({ name, mimeType, tag, parent }) {

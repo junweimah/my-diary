@@ -41,7 +41,7 @@ window.fake = {
       context.fillStyle = colour;
       context.fillRect(0, 0, 400, 300);
       google.blobs.set(`seed-${i}`, await new Promise((resolve) => { canvas.toBlob(resolve, 'image/webp'); }));
-      google.state.files[`seed-${i}`] = { id: `seed-${i}`, appProperties: { mydiary: 'photo' }, createdTime: 0 };
+      google.state.files[`seed-${i}`] = { id: `seed-${i}`, name: `seed_${i}.webp`, appProperties: { mydiary: 'photo' }, createdTime: '2020-01-01T00:00:00.000Z' };
     }
     const picture = (i) => ({ id: `seed-${i % 3}`, thumb: `seed-${i % 3}`, w: 400, h: 300 });
     for (let i = 2; i < years * 365; i++) {
