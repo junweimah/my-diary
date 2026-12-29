@@ -36,13 +36,14 @@ A private diary and gratitude web app for one person. It is a static website wit
 
 **Settings**, then **Import old diary**, brings in backups from two older apps. Use a PC, and keep the backup files until you are happy with the result.
 
-1. **Check.** Choose the folder of zips that the My Diary app backs up to Dropbox (one big zip with those zips inside also works), the TXT export from the same app, and the CSV export from the gratitude app. The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and the old mood codes. This step saves nothing.
+1. **Check.** Choose the folder of zips that the My Diary app backs up to Dropbox (one big zip with those zips inside also works), the TXT export from the same app, and the CSV export from the gratitude app. The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and which mood each old mood becomes. This step saves nothing.
 2. **Try a few.** About 10 entries are picked for you, and you can change them. Look at them in the app. **Remove trial data** takes them out again.
 3. **Import everything.** You can pause and continue. If the page closes or the connection drops, choose the same files again and it carries on where it stopped. Nothing is imported twice, and entries you have edited are not overwritten.
 4. **Final check.** Reads the diary back from Google and compares it with the backup, entry by entry.
 
 Good to know:
 
+- The old app's moods become the matching moods in this app. The list is `OLD_MOODS` in `docs/js/moods.js`. Tags are left out.
 - Dates are never changed for you. Entries that may be on the wrong day keep their original date and wait in **Review**, where you can keep, move, merge or edit them. Decisions can be undone until you close or lock the app.
 - If you already wrote something on an imported day, both are kept until you decide.
 - Entries found only in the TXT export are listed in the report but not imported. Neither are drafts, deleted entries, or a text too long for one cell in Google Sheets (50,000 characters).

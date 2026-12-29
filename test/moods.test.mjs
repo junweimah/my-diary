@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupBackground, groupsOf, MOOD_GROUPS, STARTER_MOODS } from '../docs/js/moods.js';
+import { groupBackground, groupsOf, MOOD_GROUPS, OLD_MOODS, STARTER_MOODS } from '../docs/js/moods.js';
 
 test('every starter mood has exactly one colour group', () => {
   const grouped = MOOD_GROUPS.flatMap((group) => group.moods);
   for (const [id] of STARTER_MOODS) assert.equal(grouped.filter((other) => other === id).length, 1, id);
+});
+
+test('every old mood code becomes a mood that exists', () => {
+  for (const [code, id] of Object.entries(OLD_MOODS)) assert.ok(STARTER_MOODS.some((mood) => mood[0] === id), code);
 });
 
 test('a day gets each group once, and unknown moods get none', () => {

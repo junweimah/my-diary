@@ -6,7 +6,7 @@ import { DECIDE, LOOK, kindTitle, parseNote } from './import-rows.js';
 import { parseMoods } from './journal.js';
 
 const ORDER = [...DECIDE, ...LOOK].map(([kind]) => kind);
-const ABOUT_DATES = new Set(['doubled', 'dates_differ', 'in_app', 'overseas', 'late']);
+const ABOUT_DATES = new Set(['shifted', 'doubled', 'dates_differ', 'in_app', 'overseas', 'late']);
 const list = (text) => JSON.parse(text || '[]');
 const nameOf = (row) => (row.title || row.content || 'Photos only').replace(/\s+/g, ' ').slice(0, 60);
 
@@ -85,8 +85,21 @@ export function reviewView(app) {
     moveTo(item, date, next);
   }
 
+  // Moving a run one by one would keep bumping into the next entry, so it goes as a whole.
+  async function moveRun(items) {
+    const sure = await ask({
+      title: `Move ${count(items.length, 'entry', 'entries')} back one day?`, className: 'wide-dialog',
+      body: [el('ul', { class: 'findings' }, items.map(({ row, flags }) => el('li', {},
+        el('b', {}, `${shortDate(row.date)} to ${shortDate(flags.find((flag) => flag.kind === 'shifted').suggest)}`), ` ${nameOf(row)}`))),
+      'You can undo this.'],
+      actions: [{ label: 'Cancel' }, { label: 'Move all', value: true, kind: 'main' }],
+    });
+    if (sure) act(() => review.moveAll(items), null);
+  }
+
   function entryItem(item, next) {
     const { row, flags } = item;
+    const run = flags.some(({ kind }) => kind === 'shifted') ? review.items().filter((other) => other.flags.some(({ kind }) => kind === 'shifted')) : [];
     const isEmpty = (date) => !review.entriesOn(date).length;
     const suggestions = new Set(flags.map((flag) => flag.suggest).filter((date) => date && date !== row.date).sort((a, b) => isEmpty(b) - isEmpty(a)));
     const others = review.entriesOn(row.date).filter((other) => other.id !== row.id);
@@ -102,7 +115,8 @@ export function reviewView(app) {
         if (sure) act(() => review.merge(item, other), next);
       }))),
       el('div', { class: 'review-actions' },
-        ...[...suggestions].map((date, i) => button(`Move to ${shortDate(date)}`, () => moveTo(item, date, next), i || !isEmpty(date) ? 'quiet' : '')),
+        run.length > 1 && button(`Move all ${number(run.length)} back one day`, () => moveRun(run), ''),
+        ...[...suggestions].map((date, i) => button(`Move ${run.length > 1 ? 'only this ' : ''}to ${shortDate(date)}`, () => moveTo(item, date, next), i || run.length > 1 || !isEmpty(date) ? 'quiet' : '')),
         button(isAboutDate ? 'Keep this date' : 'Keep as it is', () => act(() => review.keep(item), next), [...suggestions].some(isEmpty) ? 'quiet' : ''),
         button('Pick another date', () => pickDate(item, next)),
         button('Edit', () => app.go({ view: 'editor', date: row.date, entryId: row.id }))),

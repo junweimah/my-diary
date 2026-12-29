@@ -24,8 +24,8 @@ export function createReview({ journal, now = () => new Date() }) {
   const entriesOn = (date) => journal.rows.entries.filter((row) => row.date === date);
 
   // When an entry leaves a shared date and one is left alone there, that one is settled too.
-  function settleLeftAlone(date, leavingId) {
-    const others = entriesOn(date).filter((row) => row.id !== leavingId);
+  function settleLeftAlone(date, leaving) {
+    const others = entriesOn(date).filter((row) => !leaving.has(row.id));
     const [last] = others;
     if (others.length !== 1 || !WAITING.has(last.review_status)) return [];
     return parseNote(last).flags.every(({ kind }) => ONLY_ABOUT_SHARING.has(kind)) ? [change('Entries', last, 'alone')] : [];
@@ -61,7 +61,16 @@ export function createReview({ journal, now = () => new Date() }) {
       const settled = [...(parseNote(row).settled ?? []), ...flags.filter(({ kind }) => kind === reason)];
       return change(tab, row, 'keep', { review_status: statusFor(flagsLeft) || 'done', note: { flags: flagsLeft, settled } });
     })),
-    move: ({ row }, date) => commit('Moved', [change('Entries', row, 'move', { date }), ...settleLeftAlone(row.date, row.id)]),
+    move: ({ row }, date) => commit('Moved', [change('Entries', row, 'move', { date }), ...settleLeftAlone(row.date, new Set([row.id]))]),
+
+    // Moves a run of entries to their suggested dates in one change, so none gets in another's way.
+    moveAll(items) {
+      const moves = items.map(({ row, flags }) => ({ row, date: flags.find((flag) => flag.suggest)?.suggest })).filter(({ date }) => date);
+      const moving = new Set(moves.map(({ row }) => row.id));
+      const filled = new Set(moves.map(({ date }) => date));
+      const settled = [...new Set(moves.map(({ row }) => row.date))].flatMap((from) => (filled.has(from) ? [] : settleLeftAlone(from, moving)));
+      return commit(`Moved ${moves.length} entries`, [...moves.map(({ row, date }) => change('Entries', row, 'move', { date })), ...settled]);
+    },
 
     // The earlier entry comes first. The one written in this app, or else the earlier one, is the row that stays.
     async merge({ row }, other) {
@@ -79,7 +88,7 @@ export function createReview({ journal, now = () => new Date() }) {
       };
       await commit('Merged', [
         change('Entries', kept, 'merge', after), { tab: 'Entries', before: gone, after: null },
-        ...(row.date === other.date ? [] : settleLeftAlone(row.date, row.id)),
+        ...(row.date === other.date ? [] : settleLeftAlone(row.date, new Set([row.id]))),
       ]);
     },
 

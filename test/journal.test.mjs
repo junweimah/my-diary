@@ -13,7 +13,7 @@ test('first run creates one folder and Sheet, and a second device reuses them', 
   assert.deepEqual(tags, ['photos', 'root', 'sheet']);
   const [sheet] = Object.values(google.state.sheets);
   assert.deepEqual(sheet.map((tab) => tab.title), ['Entries', 'Gratitude', 'Moods', 'Settings', 'ImportLog']);
-  assert.equal(google.tab('Moods').length, 12);
+  assert.equal(google.tab('Moods').length, 16);
 });
 
 test('an earlier diary gets the new moods once, and later changes by hand stay', async () => {
@@ -29,19 +29,20 @@ test('an earlier diary gets the new moods once, and later changes by hand stay',
   const phone = await device(google);
   assert.deepEqual(google.tab('Moods').map((row) => [row.mood_id, row.label, row.active]), [
     ['calm', 'Peaceful', 'yes'], ['proud', 'Proud', 'no'], ['happy', 'Happy', 'yes'], ['joyful', 'Joyful', 'yes'], ['neutral', 'Neutral', 'yes'],
+    ['angry', 'Angry', 'yes'], ['sad', 'Sad', 'yes'], ['tearful', 'Tearful', 'yes'], ['crying', 'Crying', 'yes'],
   ]);
-  assert.equal(phone.journal.moods.length, 5);
+  assert.equal(phone.journal.moods.length, 9);
 
-  // Proud back on, Happy and Neutral removed.
-  rows('Moods').splice(2, 4, ['proud', '😎', 'Proud', '', '4', 'yes'], ['joyful', '😄', 'Joyful', '', '0.6', 'yes']);
+  // Proud back on, only Joyful left of the new ones.
+  rows('Moods').splice(2, 8, ['proud', '😎', 'Proud', '', '4', 'yes'], ['joyful', '😄', 'Joyful', '', '0.6', 'yes']);
   const before = JSON.stringify(rows('Moods'));
   await device(google);
   assert.equal(JSON.stringify(rows('Moods')), before);
 
-  rows('Settings').splice(2, 1, ['moods_version', '2']); // only the newest change is missing
+  rows('Settings').splice(2, 1, ['moods_version', '3']); // only the newest change is missing
   await device(google);
-  assert.deepEqual(google.tab('Moods').map((row) => [row.mood_id, row.active]), [['calm', 'yes'], ['proud', 'yes'], ['joyful', 'yes'], ['neutral', 'yes']]);
-  assert.deepEqual(google.tab('Settings').map((row) => row.value), ['1', '3']);
+  assert.deepEqual(google.tab('Moods').map((row) => [row.mood_id, row.active]), [['calm', 'yes'], ['proud', 'yes'], ['joyful', 'yes'], ['angry', 'yes'], ['sad', 'yes'], ['tearful', 'yes'], ['crying', 'yes']]);
+  assert.deepEqual(google.tab('Settings').map((row) => row.value), ['1', '4']);
 
   const latest = JSON.stringify(rows('Moods'));
   rows('Settings').splice(0, Infinity, ['my notes']); // rearranged by hand: skipped, and the diary still works

@@ -47,8 +47,8 @@ test('entries keep their text, photo order and mood, and unusual parts are named
   const json = diaryJson({ date: '2026-12-13', title: 'one\ntwo', content: 'first', photos: ['b.webp', 'a.webp'], tagList: ['x'] });
   json.diaryBodyList.push({ type: 'text', content: '=1+1' }, { type: 'audio' }, { type: 'image', imageList: [{ imageName: 'v.mp4', mediaInfo: { duration: 9 } }] });
   const entry = readDiaryJson(json);
-  assert.deepEqual([entry.date, entry.title, entry.content, entry.photos, entry.mood], ['2026-12-13', 'one\ntwo', 'first\n\n=1+1', ['b.webp', 'a.webp'], 'mood_basic_002']);
-  assert.deepEqual(entry.extras, ['an unknown part called "audio"', 'a video', 'tags']);
+  assert.deepEqual([entry.date, entry.title, entry.content, entry.photos, entry.mood], ['2026-12-13', 'one\ntwo', 'first\n\n=1+1', ['b.webp', 'a.webp'], 'happy']);
+  assert.deepEqual(entry.extras, ['an unknown part called "audio"', 'a video']);
   assert.throws(() => readDiaryJson({ diaryBodyList: [] }), /no readable date/);
 });
 
@@ -119,6 +119,16 @@ test('two entries on one date beside an empty day get the right suggestion', asy
   assert.deepEqual(flagsOf(future, 'doubled').map((flag) => flag.suggest), [undefined, undefined]);
 });
 
+test('entries in a row that are one day late are found, and nothing else is', async () => {
+  const runOf = async (days) => flagsOf(await check(await zips(days.map(([day, time]) => ({ date: `2026-11-${day}`, time, folder: `${day} ${time}` })))), 'shifted').map((flag) => [flag.date.slice(-2), flag.suggest.slice(-2)]);
+  const trip = [['01', '21:00'], ['03', '04:00'], ['04', '05:00'], ['05', '03:00'], ['05', '15:00'], ['06', '21:00']];
+  assert.deepEqual(await runOf(trip), [['03', '02'], ['04', '03'], ['05', '04']]);
+  assert.deepEqual(await runOf([...trip, ['02', '21:00']]), []); // no empty day to fill
+  assert.deepEqual(await runOf(trip.with(2, ['04', '12:00'])), []); // one was written in the daytime
+  assert.deepEqual(await runOf(trip.toSpliced(4, 1)), []); // no day with two
+  assert.deepEqual(await runOf(trip.toSpliced(2, 1)), [['05', '04']]); // starts again after another empty day
+});
+
 test('the backup is compared with the TXT export', async () => {
   const entries = [
     { date: '2026-12-01', title: 'same', content: 'words here' }, { date: '2026-12-02', title: 'moved', content: 'abc' },
@@ -135,7 +145,7 @@ test('the backup is compared with the TXT export', async () => {
   assert.deepEqual(found, { dates_differ: ['2026-12-03'], text_differs: ['2026-12-04'], only_backup: ['2026-12-05'], only_txt: ['2026-12-09'], skipped_in_txt: ['2026-12-06'] });
   assert.equal(report.counts.txt, 6);
   assert.deepEqual(report.skipped.map((entry) => entry.skip), ['deleted', 'draft']);
-  assert.deepEqual(report.moods, [{ code: 'mood_basic_002', count: 4, dates: ['2026-12-05', '2026-12-04', '2026-12-01'] }]);
+  assert.deepEqual(report.moods, [{ code: 'mood_basic_002', becomes: 'happy', count: 4, dates: ['2026-12-05', '2026-12-04', '2026-12-01'] }]);
 });
 
 test('only the newest copy of an entry counts', async () => {

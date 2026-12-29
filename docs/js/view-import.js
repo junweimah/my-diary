@@ -26,7 +26,7 @@ const flagLine = ({ date, title, text, suggest, otherDate, time }) => el('li', {
   el('span', { class: 'hint' }, [text, time && `Written at ${time}.`, otherDate && `Other date: ${day(otherDate)}.`].filter(Boolean).join(' ')),
   suggest && el('span', { class: 'suggest' }, `Suggested date: ${day(suggest)}`));
 
-function reportView(report) {
+function reportView(app, report) {
   const { counts, photos, years, flags } = report;
   const groups = (kinds) => kinds.map(([kind, title, about]) => {
     const items = flags.filter((flag) => flag.kind === kind);
@@ -66,8 +66,11 @@ function reportView(report) {
     ...(decide.length ? decide : [el('p', { class: 'hint' }, 'Nothing. The files look fine.')]),
     look.length > 0 && el('h2', {}, 'Worth a look'), ...look,
     report.moods.length > 0 && el('h2', {}, 'Old moods'),
-    report.moods.length > 0 && el('p', { class: 'hint' }, `Open these dates in the old app to see what each mood is.${counts.noMood ? ` ${count(counts.noMood, 'entry has', 'entries have')} no mood.` : ''}`),
-    report.moods.length > 0 && table(['Mood', 'Entries', 'Dates to look at'], report.moods.map((mood) => [mood.code, mood.count, mood.dates.map(day).join(' · ')])));
+    report.moods.length > 0 && el('p', { class: 'hint' }, `${report.moods.some((mood) => !mood.becomes) ? 'For a mood with no name yet, open the dates in the old app to see what it is.' : 'Each old mood becomes one of yours.'}${counts.noMood ? ` ${count(counts.noMood, 'entry has', 'entries have')} no mood.` : ''}`),
+    report.moods.length > 0 && table(['Old mood', 'Entries', 'Becomes'], report.moods.map(({ code, count: total, becomes, dates }) => {
+      const mood = becomes && app.mood(becomes);
+      return [code.replace(/^mood_(basic_)?/, '').replaceAll('_', ' '), number(total), mood ? `${mood.emoji} ${mood.label}` : `No name yet. See ${dates.map(day).join(' · ')}`];
+    })));
 }
 
 // The report follows the Sheet: after importing or reviewing it is worked out again.
@@ -177,7 +180,7 @@ export function importView(app) {
     const state = [report, importer.state.status];
     if (shown && state.every((value, i) => value === shown[i])) return;
     shown = state;
-    results.replaceChildren(...(report ? [reportView(report)] : []), importSteps(app, report));
+    results.replaceChildren(...(report ? [reportView(app, report)] : []), importSteps(app, report));
   }
 
   update();

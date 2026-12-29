@@ -9,8 +9,12 @@ export const STARTER_MOODS = [
   ['neutral', '😐', 'Neutral'],
   ['tired', '😴', 'Tired'],
   ['stressed', '😣', 'Stressed'],
+  ['angry', '😠', 'Angry'],
   ['anxious', '😟', 'Anxious'],
   ['lonely', '🥺', 'Lonely'],
+  ['sad', '😞', 'Sad'],
+  ['tearful', '😢', 'Tearful'],
+  ['crying', '😭', 'Crying'],
   ['unwell', '🤒', 'Unwell'],
 ];
 
@@ -19,6 +23,7 @@ export const STARTER_MOODS = [
 const CHANGES = [
   { version: 2, add: { happy: '0.4', joyful: '0.6' }, hide: ['proud'] }, // ahead of the first mood
   { version: 3, add: { neutral: '5.5' }, hide: [] }, // between Loved and Tired
+  { version: 4, add: { angry: '7.5', sad: '9.2', tearful: '9.4', crying: '9.6' }, hide: [] }, // after Stressed, and after Lonely
 ];
 export const MOODS_VERSION = String(CHANGES.at(-1).version);
 
@@ -38,14 +43,20 @@ export function moodUpdates(moods, settings) {
   return [...added, ...hidden, { tab: 'Settings', ...(saved && { before: saved }), after: { ...saved, key: 'moods_version', value: MOODS_VERSION } }];
 }
 
+// What the old diary app's mood codes mean. A code that is not listed is imported as it is.
+export const OLD_MOODS = {
+  mood_basic_001: 'neutral', mood_basic_002: 'happy', mood_basic_003: 'joyful', mood_basic_004: 'loved', mood_basic_005: 'happy',
+  mood_basic_006: 'stressed', mood_basic_007: 'angry', mood_basic_008: 'sad', mood_basic_009: 'tearful', mood_basic_010: 'crying',
+};
+
 // What colour a day gets in the calendar. Moods that are not listed, such as old
 // ones that have no name yet, get no colour.
 export const MOOD_GROUPS = [
   { id: 'good', label: 'Good', moods: ['happy', 'joyful', 'excited', 'loved', 'grateful', 'proud'] },
   { id: 'calm', label: 'Calm', moods: ['calm'] },
   { id: 'neutral', label: 'Neutral', moods: ['neutral'] },
-  { id: 'low', label: 'Low', moods: ['tired', 'lonely'] },
-  { id: 'hard', label: 'Hard', moods: ['stressed', 'anxious', 'unwell'] },
+  { id: 'low', label: 'Low', moods: ['tired', 'lonely', 'sad', 'tearful', 'crying'] },
+  { id: 'hard', label: 'Hard', moods: ['stressed', 'angry', 'anxious', 'unwell'] },
 ];
 
 // The groups of a day's moods, each once, in the order the moods were picked.

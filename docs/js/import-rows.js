@@ -1,6 +1,7 @@
 // How imported entries are stored in the Sheet, and the reasons an entry may need a decision.
 
 export const DECIDE = [
+  ['shifted', 'Entries in a row, one day late', 'Written after midnight, Malaysia time, as happens on a trip further west. Moving them all back one day fills the empty day before them and leaves one entry a day.'],
   ['doubled', 'Two or more entries on one date', 'You may have skipped a day and written twice on the next. Where the day before or after is empty, it is suggested for one of them.'],
   ['dates_differ', 'Different dates in the two exports', 'The backup and the TXT export have the same text on different dates.'],
   ['photos', 'Photo problems', 'Photos that are missing, damaged, or not used by their entry.'],
@@ -12,7 +13,7 @@ export const DECIDE = [
   ['in_app', 'Dates already written in this app', 'Both are kept until you choose.'],
   ['gratitude_doubled', 'Two or more gratitude rows on one date', 'They are joined into one list.'],
   ['gratitude_in_app', 'Gratitudes already written in this app', 'Yours stays as it is until you choose.'],
-  ['extras', 'Things this app can\'t import', 'For example tags, stickers, videos or unknown parts.'],
+  ['extras', 'Things this app can\'t import', 'For example stickers, videos or unknown parts.'],
   ['too_long', 'Very long text', 'One Google Sheets cell holds up to 50,000 characters, so these are not imported.'],
 ];
 export const LOOK = [

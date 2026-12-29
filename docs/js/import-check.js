@@ -237,12 +237,34 @@ export function compareBackup(found, { today, rows = { entries: [], gratitude: [
   const isFree = (date) => !taken.has(date) && date <= today;
   const isDoubled = (date) => (perDate.get(date)?.length ?? 0) > 1;
 
-  // Two entries on one day usually means the day before or after was skipped.
+  // On a trip further west, an evening is already the next day in Malaysia, so every entry lands
+  // one day late. That shows as an empty day, then early-morning entries, up to a day with two.
   const suggested = new Set();
+  const shifted = new Set();
+  const isEarly = (entry) => Number(entry?.time?.slice(0, 2)) < 7;
+  for (const date of perDate.keys()) {
+    const gap = addDays(date, -1);
+    if (!isFree(gap)) continue;
+    const run = [];
+    for (let day = date; ; day = addDays(day, 1)) {
+      const group = (perDate.get(day) ?? []).toSorted((a, b) => (a.writtenAt ?? 0) - (b.writtenAt ?? 0));
+      if (!isEarly(group[0]) || group.some((entry) => entry.done) || appDates.has(day)) break;
+      run.push(group[0]);
+      if (group.length === 1) continue;
+      run.forEach((entry) => {
+        shifted.add(entry);
+        flag('shifted', entry, `Written at ${entry.time} Malaysia time.`, { suggest: addDays(entry.date, -1) });
+      });
+      suggested.add(gap);
+      break;
+    }
+  }
+
+  // Two entries on one day usually means the day before or after was skipped.
   const all = new Set([...taken]);
   for (const [date, group] of [...perDate].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (appDates.has(date)) group.forEach((entry) => flag('in_app', entry, 'You have already written on this date in this app.'));
-    if (group.length < 2) continue;
+    if (group.length < 2 || (group.length === 2 && group.some((entry) => shifted.has(entry)))) continue;
     const [before, after] = [addDays(date, -1), addDays(date, 1)];
     const canUse = (day) => isFree(day) && !suggested.has(day);
     let isSolved = false; // one move is enough when there are only two
@@ -270,7 +292,7 @@ export function compareBackup(found, { today, rows = { entries: [], gratitude: [
 
     const hour = Number(entry.time.slice(0, 2));
     const neighbour = hour >= 22 ? addDays(entry.date, 1) : hour < 7 ? addDays(entry.date, -1) : null;
-    if (neighbour && (isFree(neighbour) || isDoubled(neighbour) || isDoubled(entry.date))) {
+    if (!shifted.has(entry) && neighbour && (isFree(neighbour) || isDoubled(neighbour) || isDoubled(entry.date))) {
       flag('overseas', entry, `Written at ${entry.time} Malaysia time.`, { suggest: neighbour });
     }
     if (Number.isFinite(entry.created) && Math.abs(entry.created - entry.writtenAt) > 3 * DAY_MS) {
@@ -309,15 +331,15 @@ export function compareBackup(found, { today, rows = { entries: [], gratitude: [
     };
   });
 
-  const moods = [...groupBy(entries.filter((entry) => entry.mood), (entry) => entry.mood)].map(([code, group]) => ({
-    code, count: group.length, dates: [...new Set([group.at(-1), group[group.length >> 1], group[0]].map((entry) => entry.date))],
+  const moods = [...groupBy(entries.filter((entry) => entry.oldMood), (entry) => entry.oldMood)].map(([code, group]) => ({
+    code, becomes: group[0].mood === code ? '' : group[0].mood, count: group.length, dates: [...new Set([group.at(-1), group[group.length >> 1], group[0]].map((entry) => entry.date))],
   })).sort((a, b) => b.count - a.count);
 
   return {
     entries, gratitudes, years, moods, gaps, flags: flags.sort(byDate), repeats,
     skipped: skipped.map(({ date, title, skip }) => ({ date, title, skip })),
     problems: found.problems, unknown: found.unknown, zips: found.zips,
-    counts: { entries: entries.length, txt: found.txt.length, gratitudes: gratitudes.length, imported: entries.filter((entry) => entry.done).length, noMood: entries.filter((entry) => !entry.mood).length },
+    counts: { entries: entries.length, txt: found.txt.length, gratitudes: gratitudes.length, imported: entries.filter((entry) => entry.done).length, noMood: entries.filter((entry) => !entry.oldMood).length },
     photos: { count: found.photoCount, bytes: found.photoBytes, driveBytes: found.driveBytes },
     // Many entries only in the TXT most likely means Dropbox hasn't finished.
     looksUnfinished: onlyTxt.length > 5 && onlyTxt.length > found.txt.length / 10,

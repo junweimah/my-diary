@@ -1,6 +1,7 @@
 // Turns the old apps' files into plain entries. Nothing is dropped silently:
 // anything unexpected ends up in an entry's `extras` or in `problems`.
 import { isRealDate } from './dates.js';
+import { OLD_MOODS } from './moods.js';
 
 const MALAYSIA_MS = 8 * 3_600_000; // UTC+8 all year
 
@@ -34,14 +35,15 @@ export function readDiaryJson(json) {
       }
     } else extras.push(`an unknown part called "${block?.type ?? 'none'}"`);
   }
+  // Tags are left out on purpose, without a note.
   const title = json.diaryTitle?.titleText?.content ?? '';
+  const oldMood = json.diaryTitle?.moodEntry?.moodName ?? '';
   if (hasText(json.diaryTitle?.timeText?.content)) extras.push('a separate time note');
-  if (json.tagList?.length) extras.push('tags');
   if (json.stickerList?.length) extras.push('stickers');
   return {
     ...written,
     sourceId: json.folder || `written-${json.diaryTime}`, title: unixLines(title).trim(), content: texts.join('\n\n'), photos,
-    mood: json.diaryTitle?.moodEntry?.moodName ?? '',
+    oldMood, mood: Object.hasOwn(OLD_MOODS, oldMood) ? OLD_MOODS[oldMood] : oldMood,
     created: json.createTime, updated: json.updateTime ?? 0, writtenAt: json.diaryTime,
     skip: json.deleted ? 'deleted' : json.draft ? 'draft' : '',
     extras: [...new Set(extras)],

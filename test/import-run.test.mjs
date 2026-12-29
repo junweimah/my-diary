@@ -54,7 +54,7 @@ test('a full import saves every entry, photo and gratitude, and the final check 
   await importAll(found);
   assert.deepEqual([importer.state.status, importer.state.done, importer.state.total, importer.state.photos], ['done', 5, 5, 3]);
   const [first, second] = rows(google);
-  assert.deepEqual([first.date, first.title, first.content, first.mood_id, first.source], ['2026-12-01', '=1+1', '谢谢 🙏\n\nsecond', 'mood_basic_002', 'import']);
+  assert.deepEqual([first.date, first.title, first.content, first.mood_id, first.source], ['2026-12-01', '=1+1', '谢谢 🙏\n\nsecond', 'happy', 'import']);
   assert.equal(first.created_at, new Date(malaysia('2026-12-02')).toISOString());
   assert.equal(parseNote(first).written, '2026-12-01 12:00');
   const stored = await Promise.all([first, second].flatMap((row) => JSON.parse(row.photo_ids)).map(({ id, thumb }) => Promise.all([id, thumb].map((key) => google.blobs.get(key).text()))));
@@ -251,6 +251,23 @@ test('moving to the suggested date settles both entries, and undo brings everyth
   assert.deepEqual(rows(google).map(({ updated_at, ...row }) => row), before);
   assert.equal(review.items().length, 2);
   assert.equal(review.lastDecision, '');
+});
+
+test('a run of entries one day late moves back together, and undo brings it back', async () => {
+  const google = createFakeGoogle();
+  const { importAll, review, compare, verify } = await pc(google);
+  const found = await readFiles([
+    [{ date: '2026-12-01', title: 'before' }], [{ date: '2026-12-03', time: '04:00', title: 'one' }], [{ date: '2026-12-04', time: '05:00', title: 'two' }],
+    [{ date: '2026-12-05', time: '03:00', title: 'three' }], [{ date: '2026-12-05', time: '15:00', title: 'home' }], [{ date: '2026-12-06', title: 'after' }],
+  ]);
+  await importAll(found);
+  const before = rows(google).map(({ updated_at, ...row }) => row);
+  assert.deepEqual(review.items().map(({ row }) => row.title), ['one', 'two', 'three']);
+  await review.moveAll(review.items());
+  assert.deepEqual(rows(google).map((row) => [row.date.slice(-2), row.title]).sort(), [['01', 'before'], ['02', 'one'], ['03', 'two'], ['04', 'three'], ['05', 'home'], ['06', 'after']]);
+  assert.deepEqual([review.items(), compare(found).flags, compare(found).gaps, (await verify(found)).isGood], [[], [], [], true]);
+  await review.undo();
+  assert.deepEqual(rows(google).map(({ updated_at, ...row }) => row), before);
 });
 
 test('merging joins text, moods and photos in order, and undo splits them again', async () => {
