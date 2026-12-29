@@ -52,6 +52,12 @@ export function onThisDay(days, today) {
     .map((day) => ({ day, years: Number(today.slice(0, 4)) - Number(day.date.slice(0, 4)) }));
 }
 
+// Every photo with its day, by month, starting at `month` and going back in time.
+export function photosByMonth(days, month) {
+  const photos = days.filter((day) => day.date.slice(0, 7) <= month).flatMap((day) => day.photos.map((photo) => ({ photo, day })));
+  return [...Map.groupBy(photos, ({ day }) => day.date.slice(0, 7))].map(([name, list]) => ({ month: name, photos: list }));
+}
+
 export function addMonths(month, count) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1 + count, 1)).toISOString().slice(0, 7);

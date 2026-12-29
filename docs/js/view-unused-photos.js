@@ -1,7 +1,7 @@
 // The list of photos in Drive that no entry uses, with a button to throw them away.
 import { fullDate, today } from './dates.js';
 import { ask, count, el, photoImage } from './ui.js';
-import { viewPhotos } from './view-day.js';
+import { viewPhotos } from './view-photo.js';
 
 // `attempt` runs an action from a button and shows what went wrong, if anything.
 export function unusedPhotosPanel(app, attempt) {

@@ -8,6 +8,7 @@ import { dayView } from './view-day.js';
 
 const PAGE = 40;
 const MEMORY_PHOTOS = 4;
+const DAY_PHOTOS = 5;
 const NO_FILTER = { text: '', mood: '', year: '', photos: false };
 // Remembered while the app is open, so going back returns to the same place.
 let loaded = PAGE;
@@ -125,8 +126,7 @@ export function homeView(app) {
   const marked = (text, words) => markWords(text, words).map((part) => (part.found ? el('mark', {}, part.text) : part.text));
 
   function dayCard(day, words) {
-    const moods = app.moodsOf(day);
-    const emoji = moods.map((mood) => mood.emoji).join('');
+    const emoji = app.moodsOf(day).map((mood) => mood.emoji).join('');
     const firstLine = day.content.trim().split('\n')[0];
     const title = day.title || firstLine || (day.items.length ? 'Gratitude' : day.photos.length ? 'Photos' : 'No text');
     const rest = day.title ? day.content.trim() : day.content.trim().slice(firstLine.length).trim();
@@ -134,20 +134,14 @@ export function homeView(app) {
     // While searching, show the text that contains the match.
     const isIn = (text) => words.some((word) => text.toLocaleLowerCase().includes(word));
     const snippet = excerpt(!rest || (!isIn(rest) && isIn(items)) ? items : rest, words);
-    const facts = [
-      moods.map((mood) => mood.label).join(', '),
-      day.items.length && `${day.items.length} ${day.items.length === 1 ? 'gratitude' : 'gratitudes'}`,
-      day.photos.length > 1 && `${day.photos.length} photos`,
-    ].filter(Boolean).join(' · ');
     return el('button', { type: 'button', class: 'day', 'data-date': day.date, 'data-entry': day.entryId, onclick: () => open(day) },
       el('span', { class: 'day-date' }, el('b', {}, format(day.date, { day: 'numeric' })), format(day.date, { weekday: 'short' })),
       el('span', { class: 'day-text' },
         el('span', { class: 'day-title' }, emoji && `${emoji} `, marked(day.title || !words.length ? title : excerpt(title, words, 10), words)),
         snippet && el('span', { class: 'day-snippet' }, marked(snippet, words)),
-        el('span', { class: 'day-facts' },
-          day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)), facts),
+        day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)),
+        day.photos.length > 0 && el('span', { class: 'day-photos' }, day.photos.slice(0, DAY_PHOTOS).map((photo) => photoImage(app, photo, 'thumb', ''))),
       ),
-      day.photos.length > 0 && photoImage(app, day.photos[0], 'thumb', ''),
     );
   }
 

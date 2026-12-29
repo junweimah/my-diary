@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, excerpt, isFiltering, markWords, matches, monthGrid, onThisDay } from '../docs/js/search.js';
+import { addMonths, excerpt, isFiltering, markWords, matches, monthGrid, onThisDay, photosByMonth } from '../docs/js/search.js';
 
 const NONE = { text: '', mood: '', year: '', photos: false };
 const day = (changes) => ({ date: '2026-12-13', title: '', content: '', moods: [], photos: [], items: [], ...changes });
@@ -47,4 +47,14 @@ test('calendar months line up under Monday to Sunday', () => {
   assert.equal(december.at(-1), '2026-12-31');
   assert.equal(monthGrid('2028-02').filter(Boolean).length, 29);
   assert.deepEqual([addMonths('2026-01', -1), addMonths('2026-12', 1)], ['2025-12', '2027-01']);
+});
+
+test('photos are grouped by month, from the chosen month back in time', () => {
+  const day = (date, ...photos) => ({ date, photos });
+  const days = [day('2026-03-09', 'e'), day('2026-02-20', 'c', 'd'), day('2026-02-01', 'b'), day('2026-01-15'), day('2025-12-31', 'a')];
+  const names = (month) => photosByMonth(days, month).map((group) => [group.month, group.photos.map(({ photo }) => photo).join('')]);
+  assert.deepEqual(names('2026-02'), [['2026-02', 'cdb'], ['2025-12', 'a']]);
+  assert.deepEqual(names('2026-04')[0], ['2026-03', 'e']);
+  assert.equal(photosByMonth(days, '2026-02')[0].photos[2].day.date, '2026-02-01');
+  assert.deepEqual(names('2025-11'), []);
 });

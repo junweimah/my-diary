@@ -1,22 +1,7 @@
 // Reading one day: diary, photos and gratitudes together.
 import { longDate, shortDate } from './dates.js';
-import { ask, connectionLine, el, iconButton, photoImage, statusText } from './ui.js';
-
-export async function viewPhotos(app, photos, start) {
-  let index = start;
-  while (index !== null) {
-    const at = index;
-    index = await ask({
-      title: `Photo ${at + 1} of ${photos.length}`, className: 'photo-dialog',
-      body: photoImage(app, photos[at], 'full', `Photo ${at + 1}`),
-      actions: [
-        at > 0 && { label: 'Previous', value: at - 1 },
-        at < photos.length - 1 && { label: 'Next', value: at + 1 },
-        { label: 'Close', kind: 'main' },
-      ].filter(Boolean),
-    });
-  }
-}
+import { connectionLine, el, iconButton, photoImage, statusText } from './ui.js';
+import { viewPhotos } from './view-photo.js';
 
 // `onMove` and `onGone` are given when it is shown beside the list instead of on its own.
 export function dayView(app, route, { onMove, onGone } = {}) {

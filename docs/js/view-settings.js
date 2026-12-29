@@ -1,6 +1,6 @@
 import { ask, connectionLine, count, el, iconButton, number } from './ui.js';
 import { fullDate } from './dates.js';
-import { getTheme, setTheme, THEMES } from './theme.js';
+import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZE, THEMES } from './theme.js';
 import { checkNewPin, pinInput } from './view-lock.js';
 
 const size = (bytes) => (bytes < 1e5 ? 'under 0.1 MB' : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
@@ -58,6 +58,38 @@ function themeSection() {
     el('p', { class: 'hint' }, 'Only changes this device.'));
 }
 
+// The sample follows the slider. The whole app follows when you let go, so the slider stays put under your finger.
+function textSizeSection() {
+  const sample = el('p', { class: 'text' }, 'A quiet walk, then tea by the window.');
+  const value = el('output', {});
+  const slider = el('input', {
+    type: 'range', min: TEXT_SIZE.min, max: TEXT_SIZE.max, step: TEXT_SIZE.step, 'aria-label': 'Text size',
+    oninput: () => preview(Number(slider.value)),
+    onchange: () => choose(Number(slider.value)),
+  });
+  const reset = el('button', { type: 'button', class: 'link', onclick: () => choose(TEXT_SIZE.normal) }, 'Back to normal');
+  function preview(size) {
+    value.textContent = `${size}%`;
+    slider.ariaValueText = `${size} percent`;
+    sample.style.fontSize = `${(1.125 * size) / getTextSize()}rem`;
+  }
+  function choose(size) {
+    const { top } = slider.getBoundingClientRect();
+    setTextSize(size);
+    slider.value = size;
+    preview(size);
+    reset.disabled = size === TEXT_SIZE.normal;
+    if (slider.isConnected) window.scrollBy({ top: slider.getBoundingClientRect().top - top, behavior: 'instant' });
+  }
+  slider.value = getTextSize();
+  preview(getTextSize());
+  reset.disabled = getTextSize() === TEXT_SIZE.normal;
+  return el('section', {}, el('h2', {}, 'Text size'),
+    el('div', { class: 'text-size' }, el('span', { class: 'small-a', 'aria-hidden': 'true' }, 'A'), slider, el('span', { class: 'big-a', 'aria-hidden': 'true' }, 'A'), value),
+    el('div', { class: 'text-sample' }, sample),
+    el('p', { class: 'hint' }, 'Only changes this device.'), reset);
+}
+
 export function settingsView(app) {
   const exporting = exportSection(app);
   const connection = connectionLine(app);
@@ -112,6 +144,7 @@ export function settingsView(app) {
       el('main', { class: 'settings' },
         el('section', {}, el('h2', {}, 'Google account'), el('p', {}, app.email), links),
         themeSection(),
+        textSizeSection(),
         exporting.el,
         el('section', {}, el('h2', {}, 'Old diary'),
           el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),

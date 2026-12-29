@@ -3,6 +3,7 @@ import { addDays, longDate, shortDate, today } from './dates.js';
 import { isEmpty, parseMoods } from './journal.js';
 import { preparePhoto } from './photos.js';
 import { ask, connectionLine, el, icon, iconButton, photoImage, statusText } from './ui.js';
+import { viewPhotos } from './view-photo.js';
 
 const FIRST_ROWS = 3;
 const canGrow = CSS.supports('field-sizing', 'content');
@@ -152,31 +153,27 @@ export function editorView(app, route) {
 
   const photoStrip = el('div', { class: 'photos' });
 
-  async function openPhoto(photo) {
-    const position = doc.photos.indexOf(photo);
-    const move = (step) => () => {
-      const photos = [...doc.photos];
-      photos.splice(position, 1);
-      photos.splice(position + step, 0, photo);
-      return { photos };
-    };
-    const answer = await ask({
-      title: `Photo ${position + 1} of ${doc.photos.length}`, className: 'photo-dialog',
-      body: photoImage(app, photo, 'full', `Photo ${position + 1}`),
-      actions: [
-        position > 0 && { label: 'Move earlier', value: move(-1) },
-        position < doc.photos.length - 1 && { label: 'Move later', value: move(1) },
-        { label: 'Remove', value: 'remove', kind: 'quiet danger-text' }, { label: 'Close', kind: 'main' },
-      ].filter(Boolean),
-    });
-    if (answer === 'remove') {
+  async function openPhoto(start) {
+    const photos = [...doc.photos];
+    const answer = await viewPhotos(app, photos, start, (i) => [
+      i > 0 && { label: 'Move earlier', value: -1 },
+      i < photos.length - 1 && { label: 'Move later', value: 1 },
+      { label: 'Remove', value: 'remove' },
+    ].filter(Boolean));
+    if (!answer) return;
+    const photo = photos[answer.index];
+    if (answer.value === 'remove') {
       const sure = await ask({
         title: 'Remove this photo?', body: 'After you save, it goes to Google Drive\'s trash, where you can restore it for 30 days.',
         actions: [{ label: 'Cancel' }, { label: 'Remove', value: true, kind: 'danger' }],
       });
       if (sure) journal.removePhoto(doc, photo);
-    } else if (answer) journal.edit(doc, answer);
-    if (answer) showPhotos();
+    } else {
+      const others = doc.photos.filter((other) => other !== photo);
+      others.splice(answer.index + answer.value, 0, photo);
+      journal.edit(doc, { photos: others });
+    }
+    showPhotos();
   }
 
   function showPhotos() {
@@ -200,7 +197,7 @@ export function editorView(app, route) {
     });
     const add = el('button', { type: 'button', class: 'add-photo', onclick: () => chooser.click() }, icon('photo'), el('span', {}, 'Add photos'));
     photoStrip.replaceChildren(
-      ...doc.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => openPhoto(photo) }, photoImage(app, photo, 'thumb', ''))),
+      ...doc.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => openPhoto(i) }, photoImage(app, photo, 'thumb', ''))),
       add, chooser,
     );
   }

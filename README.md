@@ -20,8 +20,10 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Saved**: Google has confirmed it.
   - **Not synced**: you tapped Save, but it hasn't reached Google yet. It is sent when you're back online and connected.
   - **Needs your choice**: the day was also changed on another device. Open it to choose a version.
+  - **Photos**, at the top of the calendar, shows every photo by month, newest first. Tap one to open its day.
+- Tap a photo in an entry to see it on the whole screen. Swipe or use the arrows for the next one, and tap the photo to hide the buttons.
 - **Stats** counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
-- **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. It is remembered separately on each device.
+- **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. **Text size** makes everything smaller or larger. Both are remembered separately on each device.
 
 ## Keeping your own copy
 

@@ -47,7 +47,7 @@ let isCovered = false; // the PIN screen is up while an import or export carries
 let hiddenAt = 0;
 let lockTimer;
 let lastSync = 0;
-let homeScroll = 0;
+const scrolls = {}; // where the entry list and the calendar were left
 
 // Google's script may not have loaded yet, for example when offline.
 const authNow = {
@@ -82,19 +82,19 @@ function show(next, route = null) {
 }
 
 function render(route) {
-  if (view?.isHome) homeScroll = window.scrollY;
+  if (view?.name) scrolls[view.name] = window.scrollY;
   if (route.view === 'day') {
     const next = dayView(app, route);
     show(next, route);
     if (!next.exists) return history.back(); // deleted since, so skip past it
   } else if (route.view === 'editor') show(editorView(app, route), route);
-  else if (route.view === 'calendar') show(calendarView(app), route);
+  else if (route.view === 'calendar') show(Object.assign(calendarView(app), { name: 'calendar' }), route);
   else if (route.view === 'stats') show(statsView(app), route);
   else if (route.view === 'settings') show(settingsView(app), route);
   else if (route.view === 'import') show(importView(app), route);
   else if (route.view === 'review') show(reviewView(app), route);
-  else show(Object.assign(homeView(app), { isHome: true }), { view: 'home' });
-  window.scrollTo(0, view.isHome ? homeScroll : 0);
+  else show(Object.assign(homeView(app), { name: 'home' }), { view: 'home' });
+  window.scrollTo(0, scrolls[view.name] ?? 0);
 }
 
 let preparing = null;
