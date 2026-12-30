@@ -2,17 +2,18 @@
 
 A private diary and gratitude web app for one person. It is a static website with no server of its own. Everything you write goes to your own Google Drive.
 
-**Status:** phase 5 of 5. Everything works except giving the old app's moods their real names, which comes next.
+**Status:** all planned phases are done.
 
 ## Using it
 
 - The app opens on your list of entries. Tap **+** to write, or tap an entry to read it. On a PC, use **New entry** in the side menu, and entries open beside the list. Use the arrows to move between entries, and **Edit** to change one.
 - A day can have several moods. In the Sheet they are saved in one cell, separated by commas.
-- Search looks in titles, text and gratitudes. You can also filter by mood, year, or entries with photos.
-- **On this day** shows what you wrote on the same date in past years, with photos.
+- If yesterday is empty, a line at the top of the list lets you write it. It goes away once you have.
+- Search looks in titles, text and gratitudes. On a phone it opens from the button at the top. You can also filter by mood, year, or entries with photos.
+- **On this day** shows what you wrote on the same date in past years, with a photo. Swipe for more years.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
   - The colour behind a day is its mood: green for good, blue for calm, pale oat for neutral, purple for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
-- Writing opens with the cursor in the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
+- Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
 - Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:

@@ -1,7 +1,7 @@
 // Finding days: search words, filters, "On this day" and the calendar grid.
 import { addDays } from './dates.js';
 
-const EXCERPT = 240;
+const EXCERPT = 320;
 
 export const wordsIn = (text) => text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
 

@@ -328,6 +328,7 @@ export function editorView(app, route) {
   // A bar for the phone, above the keyboard. Pressing it must not take the cursor out
   // of the text, or the keyboard would close and move the bar away from the finger.
   const tools = el('div', { class: 'tools only-narrow', role: 'toolbar', 'aria-label': 'Add to this day', onmousedown: (event) => event.preventDefault() });
+  let title = null;
   let content = null;
 
   function build() {
@@ -352,7 +353,7 @@ export function editorView(app, route) {
       tool('list', 'Grateful', () => { thanksPart.classList.remove('is-empty'); thanks.focusEmpty(); }));
     body.replaceChildren(
       el('div', { class: 'writing' }, problem, pickedMoods,
-        el('input', {
+        title = el('input', {
           type: 'text', class: 'title', placeholder: 'Title', 'aria-label': 'Title', value: doc.title, autocomplete: 'off', enterKeyHint: 'next',
           oninput: (event) => journal.edit(doc, { title: event.target.value }),
           onkeydown(event) {
@@ -387,8 +388,8 @@ export function editorView(app, route) {
         el('div', { class: 'head-text' }, dateSlot, status), iconButton('more', 'More', openMenu), saveButton),
       connection.el, body, tools),
     update,
-    // A new entry is ready to type. One that has words opens without the keyboard.
-    ready: () => { if (content && !doc.title && !doc.content) content.focus({ preventScroll: true }); },
+    // A new entry is ready to type, title first. One that has words opens without the keyboard.
+    ready: () => { if (content && !doc.title && !doc.content) title.focus({ preventScroll: true }); },
     destroy: () => journal.close(doc),
   };
 }

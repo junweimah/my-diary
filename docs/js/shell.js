@@ -22,13 +22,13 @@ export function createShell(app) {
       content.replaceChildren(view.el);
       const current = PARENT[route.view] ?? route.view;
       tabs.forEach((button) => { button.ariaCurrent = button.dataset.view === current ? 'page' : null; });
-      // Phones hide the tab bar while reading, writing or changing settings.
-      nav.classList.toggle('is-tucked', !TABS.some(([name]) => name === route.view));
+      // Phones hide the tab bar while reading, writing, searching or changing settings.
+      nav.classList.toggle('is-tucked', Boolean(route.search) || !TABS.some(([name]) => name === route.view));
       nav.classList.toggle('no-write', route.view === 'stats');
     },
     update: connection.update,
   };
 }
 
-export const pageHead = (app, title, connection) => el('header', { class: 'page-head' },
-  el('h1', {}, title), el('button', { type: 'button', class: 'icon-button only-narrow', title: 'Settings', 'aria-label': 'Settings', onclick: () => app.go({ view: 'settings' }) }, icon('settings')), connection.el);
+export const pageHead = (app, title, connection, extra) => el('header', { class: 'page-head' },
+  el('h1', {}, title), extra, el('button', { type: 'button', class: 'icon-button only-narrow', title: 'Settings', 'aria-label': 'Settings', onclick: () => app.go({ view: 'settings' }) }, icon('settings')), connection.el);

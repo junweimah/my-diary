@@ -93,7 +93,7 @@ function render(route) {
   else if (route.view === 'settings') show(settingsView(app), route);
   else if (route.view === 'import') show(importView(app), route);
   else if (route.view === 'review') show(reviewView(app), route);
-  else show(Object.assign(homeView(app), { name: 'home' }), { view: 'home' });
+  else show(Object.assign(homeView(app, route), { name: route.search ? 'search' : 'home' }), { ...route, view: 'home' });
   window.scrollTo(0, scrolls[view.name] ?? 0);
   view.ready?.();
 }

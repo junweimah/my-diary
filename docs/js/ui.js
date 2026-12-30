@@ -123,6 +123,7 @@ export function connectionLine(app) {
       shown = state + text;
       const action = { signed_out: 'Reconnect', offline: 'Try again', error: 'Try again' }[state];
       line.classList.toggle('needs-action', Boolean(action));
+      line.classList.toggle('quiet', !app.authMessage && ['ok', 'syncing'].includes(state));
       line.replaceChildren(el('span', {}, text), ...(action ? [el('button', { type: 'button', class: 'small', onclick: app.connect }, action)] : []));
     },
   };
