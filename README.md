@@ -12,7 +12,8 @@ A private diary and gratitude web app for one person. It is a static website wit
 - **On this day** shows what you wrote on the same date in past years, with photos.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
   - The colour behind a day is its mood: green for good, blue for calm, pale oat for neutral, purple for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
-- Pick the date at the top. If yesterday is empty, the app reminds you.
+- Writing opens with the cursor in the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
+- Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - The status at the top tells you where your writing is:
   - **Draft**: only on this device, not saved yet.

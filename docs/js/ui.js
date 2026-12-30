@@ -22,6 +22,7 @@ export const table = (heads, rows) => el('div', { class: 'table' }, el('table', 
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
+  down: 'M6 9l6 6 6-6',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
   more: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
@@ -31,6 +32,8 @@ const ICONS = {
   erase: 'M9 6h11v12H9l-6-6ZM12.5 9.5l5 5M17.5 9.5l-5 5',
   stats: 'M5 20v-7M12 20V4M19 20v-11',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l4.5 4.5',
+  mood: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9 10v.01M15 10v.01M8.5 14a4.2 4.2 0 0 0 7 0',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01',
   photo: 'M4 7h3.5l1.5-2h6l1.5 2H20v12H4ZM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z',
   calendar: 'M5 6h14v14H5ZM5 10.5h14M9 3.5V8M15 3.5V8',
 };

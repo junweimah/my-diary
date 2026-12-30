@@ -1,6 +1,7 @@
 // Writing one day: date, mood, title, text, photos and gratitude list.
-import { addDays, longDate, shortDate, today } from './dates.js';
+import { addDays, format, fullDate, longDate, shortDate, today } from './dates.js';
 import { isEmpty, parseMoods } from './journal.js';
+import { MOOD_GROUPS } from './moods.js';
 import { preparePhoto } from './photos.js';
 import { ask, connectionLine, el, icon, iconButton, photoImage, statusText } from './ui.js';
 import { viewPhotos } from './view-photo.js';
@@ -20,7 +21,8 @@ function growing(textarea) {
 function gratitudeList(items, onChange) {
   const list = el('ol', { class: 'gratitude' });
   const boxes = () => [...list.querySelectorAll('textarea')];
-  const changed = () => onChange(boxes().map((box) => box.value));
+  const hint = () => boxes().forEach((box, i) => { box.placeholder = i ? 'Something else' : 'Something good'; });
+  const changed = () => { hint(); onChange(boxes().map((box) => box.value)); };
 
   function addRow(text = '', before = null) {
     const box = growing(el('textarea', {
@@ -80,12 +82,16 @@ function gratitudeList(items, onChange) {
       changed();
     }));
     list.insertBefore(row, before);
+    hint();
     return box;
   }
 
   items.forEach((text) => addRow(text));
   while (!items.length && list.children.length < FIRST_ROWS) addRow();
-  return el('div', {}, list, el('button', { type: 'button', class: 'link', onclick: () => addRow().focus() }, icon('plus'), 'Add another'));
+  return {
+    el: el('div', {}, list, el('button', { type: 'button', class: 'link', onclick: () => addRow().focus() }, icon('plus'), 'Add another')),
+    focusEmpty: () => (boxes().find((box) => !box.value.trim()) ?? addRow()).focus(),
+  };
 }
 
 export function editorView(app, route) {
@@ -95,7 +101,9 @@ export function editorView(app, route) {
   const status = el('span', { class: 'status', role: 'status' });
   const saveButton = el('button', { type: 'button', class: 'save', onclick: () => app.save(doc) }, 'Save');
   const problem = el('p', { class: 'warning', role: 'alert' });
-  const body = el('main', { class: 'editor' });
+  // Pressing the empty space around the text starts typing.
+  const body = el('main', { class: 'editor', onclick: (event) => (event.target === body || event.target.matches('.writing')) && content?.focus() });
+  const dateSlot = el('div', { class: 'date-pick' });
   let shown = '';
 
   const leaveTo = (date) => app.go({ view: 'editor', date }, { replace: true });
@@ -115,43 +123,83 @@ export function editorView(app, route) {
     if (answer) leaveTo(date);
   }
 
-  function dateSection() {
+  function showDate() {
     const now = today();
     const yesterday = addDays(now, -1);
     const picker = el('input', { type: 'date', value: doc.date, max: now, tabIndex: -1, 'aria-hidden': 'true', onchange: () => chooseDate(picker.value) });
-    const chip = (date, label) => el('button', {
-      type: 'button', class: 'chip', 'aria-pressed': String(doc.date === date), onclick: () => chooseDate(date),
-    }, label);
     const isRecent = doc.date >= yesterday || !journal.hasBase(doc);
-    const yesterdayMissing = doc.date === now && !journal.hasDiaryOn(yesterday);
-    return el('section', { class: 'date' },
-      el('div', { class: 'date-pick' },
-        el('button', { type: 'button', class: 'date-button', onclick: () => picker.showPicker() }, icon('calendar'), longDate(doc.date)), picker),
-      isRecent && el('div', { class: 'chips' }, chip(now, 'Today'), chip(yesterday, yesterdayMissing ? 'Yesterday (empty)' : 'Yesterday')),
-    );
+    async function pick() {
+      if (!isRecent) return picker.showPicker();
+      const yesterdayMissing = doc.date === now && !journal.hasDiaryOn(yesterday);
+      const choice = await ask({
+        title: 'Which day?', className: 'menu',
+        actions: [
+          { label: 'Today', value: now }, { label: yesterdayMissing ? 'Yesterday (empty)' : 'Yesterday', value: yesterday },
+          { label: 'Another date', value: 'other' }, { label: 'Close' },
+        ].filter((action) => action.value !== doc.date),
+      });
+      if (choice === 'other') return picker.showPicker();
+      return chooseDate(choice);
+    }
+    const near = { [now]: 'Today', [yesterday]: 'Yesterday' }[doc.date];
+    const name = near ? `${near}, ${format(doc.date, { day: 'numeric', month: 'short' })}` : doc.date.slice(0, 4) === now.slice(0, 4) ? shortDate(doc.date) : fullDate(doc.date);
+    dateSlot.replaceChildren(
+      el('button', { type: 'button', class: 'date-button', title: 'Change the date', 'aria-label': `${longDate(doc.date)}. Change the date`, disabled: Object.keys(doc.conflict).length > 0, onclick: pick },
+        el('span', { class: 'only-narrow' }, name), el('span', { class: 'only-wide' }, longDate(doc.date)), icon('down')), picker);
   }
 
   // ---- mood ----
 
-  function moodSection() {
+  // The moods that were picked, shown above the title on a phone.
+  const pickedMoods = el('div', { class: 'chips only-narrow' });
+  function showMoods() {
+    const picked = app.moodsOf(doc);
+    pickedMoods.replaceChildren(...picked.map((mood) => el('button', { type: 'button', class: 'chip', onclick: openMoods }, `${mood.emoji} ${mood.label}`.trim())));
+    pickedMoods.hidden = !picked.length;
+  }
+
+  // Every mood, in the calendar's colour groups. Calm and Neutral have one mood each, so they share a row.
+  function moodPicker() {
     const choices = app.moods();
     // An old mood that is hidden or not mapped yet still shows on entries that use it.
     choices.push(...app.moodsOf(doc).filter((mood) => !choices.some((other) => other.mood_id === mood.mood_id)));
-    const buttons = choices.map((mood) => el('button', {
+    const rows = [['good'], ['calm', 'neutral'], ['low'], ['hard']].map((ids) => MOOD_GROUPS.filter((group) => ids.includes(group.id)));
+    const button = (mood) => el('button', {
       type: 'button', class: 'mood', 'aria-pressed': String(doc.moods.includes(mood.mood_id)),
       onclick(event) {
         const id = mood.mood_id;
         const isOn = !doc.moods.includes(id);
         journal.edit(doc, { moods: isOn ? [...doc.moods, id] : doc.moods.filter((other) => other !== id) });
         event.currentTarget.setAttribute('aria-pressed', String(isOn));
+        showMoods();
       },
-    }, el('span', { class: 'emoji' }, mood.emoji || '•'), mood.label));
-    return el('section', {}, el('h2', {}, 'Moods'), el('div', { class: 'moods' }, buttons));
+    }, el('span', { class: 'emoji' }, mood.emoji || '•'), mood.label);
+    const row = (groups, label, moods) => moods.length > 0 && el('div', { class: 'mood-row', role: 'group', 'aria-label': label },
+      el('p', { class: 'mood-label' }, groups.map((group) => el('i', { class: `swatch ${group.id}` })), el('span', {}, label)),
+      el('div', { class: 'moods' }, moods.map(button)));
+    const known = MOOD_GROUPS.flatMap((group) => group.moods);
+    return el('div', { class: 'mood-rows' }, [
+      ...rows.map((groups) => row(groups, groups.map((group, i) => (i ? group.label.toLowerCase() : group.label)).join(' and '),
+        groups.flatMap((group) => choices.filter((mood) => group.moods.includes(mood.mood_id))))),
+      row([], 'Other', choices.filter((mood) => !known.includes(mood.mood_id))),
+    ].filter(Boolean));
+  }
+
+  function openMoods() {
+    const close = () => { if (dialog.isConnected) { dialog.close(); dialog.remove(); } };
+    // "close" also covers the Escape key and the phone's Back button. A tap outside closes it too.
+    const dialog = el('dialog', { class: 'sheet', 'aria-label': 'Moods', onclose: close, onclick: (event) => event.target === dialog && close() },
+      el('div', { class: 'sheet-body' },
+        el('header', {}, el('h2', {}, doc.date === today() ? 'How was today?' : 'How was this day?'), el('button', { type: 'button', class: 'small', onclick: close }, 'Done')),
+        moodPicker()));
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   // ---- photos ----
 
   const photoStrip = el('div', { class: 'photos' });
+  let addPhotos = () => {};
 
   async function openPhoto(start) {
     const photos = [...doc.photos];
@@ -182,6 +230,7 @@ export function editorView(app, route) {
       async onchange() {
         const files = [...chooser.files];
         const failed = [];
+        photoStrip.parentElement?.classList.remove('is-empty'); // shows the progress
         for (const [i, file] of files.entries()) {
           add.disabled = true;
           add.lastChild.textContent = files.length > 1 ? `Adding ${i + 1} of ${files.length}…` : 'Adding…';
@@ -200,6 +249,8 @@ export function editorView(app, route) {
       ...doc.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => openPhoto(i) }, photoImage(app, photo, 'thumb', ''))),
       add, chooser,
     );
+    addPhotos = () => { if (!add.disabled) chooser.click(); };
+    photoStrip.parentElement?.classList.toggle('is-empty', !doc.photos.length);
   }
 
   // ---- changed on two devices ----
@@ -274,18 +325,45 @@ export function editorView(app, route) {
 
   const signature = () => JSON.stringify([doc.refreshed, Object.keys(doc.conflict), doc.deleting]);
 
+  // A bar for the phone, above the keyboard. Pressing it must not take the cursor out
+  // of the text, or the keyboard would close and move the bar away from the finger.
+  const tools = el('div', { class: 'tools only-narrow', role: 'toolbar', 'aria-label': 'Add to this day', onmousedown: (event) => event.preventDefault() });
+  let content = null;
+
   function build() {
     shown = signature();
-    if (Object.keys(doc.conflict).length) return body.replaceChildren(...conflictSections());
-    showPhotos();
+    showDate();
+    const hasConflict = Object.keys(doc.conflict).length > 0;
+    tools.hidden = hasConflict;
+    body.classList.toggle('choosing', hasConflict);
+    content = null;
+    if (hasConflict) return body.replaceChildren(...conflictSections());
+
+    content = growing(el('textarea', { class: 'content', placeholder: 'What happened?', 'aria-label': 'Diary', value: doc.content, rows: 4, oninput: (event) => journal.edit(doc, { content: event.target.value }) }));
+    const thanks = gratitudeList(doc.items, (items) => journal.edit(doc, { items }));
+    // Parts that are still empty stay out of the way on a phone until the bar opens them.
+    // Moods are picked beside the text on a PC. A phone has the panel, and shows the picked ones above the title.
+    const moodPart = el('section', { class: 'is-empty' }, el('h2', {}, 'Mood'), moodPicker());
+    const photoPart = el('section', {}, el('h2', { class: 'only-wide' }, 'Photos'), photoStrip);
+    const thanksPart = el('section', { class: doc.items.some((item) => item.trim()) ? '' : 'is-empty' }, el('h2', {}, 'Grateful for'), thanks.el);
+    const tool = (name, label, onclick) => el('button', { type: 'button', onclick }, icon(name), label);
+    tools.replaceChildren(
+      tool('mood', 'Mood', openMoods), tool('photo', 'Photos', () => addPhotos()),
+      tool('list', 'Grateful', () => { thanksPart.classList.remove('is-empty'); thanks.focusEmpty(); }));
     body.replaceChildren(
-      dateSection(), problem, moodSection(),
-      el('section', { class: 'writing' },
-        el('input', { type: 'text', class: 'title', placeholder: 'Title', 'aria-label': 'Title', value: doc.title, autocomplete: 'off', oninput: (event) => journal.edit(doc, { title: event.target.value }) }),
-        growing(el('textarea', { class: 'content', placeholder: 'What happened?', 'aria-label': 'Diary', value: doc.content, rows: 7, oninput: (event) => journal.edit(doc, { content: event.target.value }) })),
-        photoStrip),
-      el('section', {}, el('h2', {}, 'Grateful for'), gratitudeList(doc.items, (items) => journal.edit(doc, { items }))),
-    );
+      el('div', { class: 'writing' }, problem, pickedMoods,
+        el('input', {
+          type: 'text', class: 'title', placeholder: 'Title', 'aria-label': 'Title', value: doc.title, autocomplete: 'off', enterKeyHint: 'next',
+          oninput: (event) => journal.edit(doc, { title: event.target.value }),
+          onkeydown(event) {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            content.focus();
+          },
+        }), content),
+      el('div', { class: 'extras' }, moodPart, photoPart, thanksPart));
+    showMoods();
+    showPhotos();
   }
 
   function update() {
@@ -294,6 +372,7 @@ export function editorView(app, route) {
     const state = journal.statusOf(doc);
     status.textContent = statusText(state);
     status.className = `status ${state}`;
+    status.hidden = !status.textContent;
     problem.textContent = doc.problem;
     problem.hidden = !doc.problem;
     saveButton.hidden = state === 'conflict';
@@ -303,10 +382,13 @@ export function editorView(app, route) {
   build();
   update();
   return {
-    el: el('div', { class: 'page editing' },
-      el('header', { class: 'editor-head' }, iconButton('back', 'Back to entries', app.back), status, iconButton('more', 'More', openMenu), saveButton),
-      connection.el, body),
+    el: el('div', { class: 'page editing write-page' },
+      el('header', { class: 'editor-head' }, iconButton('back', 'Back to entries', app.back),
+        el('div', { class: 'head-text' }, dateSlot, status), iconButton('more', 'More', openMenu), saveButton),
+      connection.el, body, tools),
     update,
+    // A new entry is ready to type. One that has words opens without the keyboard.
+    ready: () => { if (content && !doc.title && !doc.content) content.focus({ preventScroll: true }); },
     destroy: () => journal.close(doc),
   };
 }

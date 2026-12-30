@@ -95,6 +95,7 @@ function render(route) {
   else if (route.view === 'review') show(reviewView(app), route);
   else show(Object.assign(homeView(app), { name: 'home' }), { view: 'home' });
   window.scrollTo(0, scrolls[view.name] ?? 0);
+  view.ready?.();
 }
 
 let preparing = null;

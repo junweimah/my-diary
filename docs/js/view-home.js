@@ -128,7 +128,7 @@ export function homeView(app) {
   function dayCard(day, words) {
     const emoji = app.moodsOf(day).map((mood) => mood.emoji).join('');
     const firstLine = day.content.trim().split('\n')[0];
-    const title = day.title || firstLine || (day.items.length ? 'Gratitude' : day.photos.length ? 'Photos' : 'No text');
+    const lead = firstLine || (day.items.length ? 'Gratitude' : day.photos.length ? 'Photos' : 'No text');
     const rest = day.title ? day.content.trim() : day.content.trim().slice(firstLine.length).trim();
     const items = day.items.join(' · ');
     // While searching, show the text that contains the match.
@@ -137,7 +137,8 @@ export function homeView(app) {
     return el('button', { type: 'button', class: 'day', 'data-date': day.date, 'data-entry': day.entryId, onclick: () => open(day) },
       el('span', { class: 'day-date' }, el('b', {}, format(day.date, { day: 'numeric' })), format(day.date, { weekday: 'short' })),
       el('span', { class: 'day-text' },
-        el('span', { class: 'day-title' }, emoji && `${emoji} `, marked(day.title || !words.length ? title : excerpt(title, words, 10), words)),
+        // Only a real title is bold. Without one, the entry's first words show as ordinary text.
+        el('span', { class: day.title ? 'day-title' : 'day-title untitled' }, emoji && `${emoji} `, marked(day.title || (words.length ? excerpt(lead, words, 10) : lead), words)),
         snippet && el('span', { class: 'day-snippet' }, marked(snippet, words)),
         day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)),
         day.photos.length > 0 && el('span', { class: 'day-photos' }, day.photos.slice(0, DAY_PHOTOS).map((photo) => photoImage(app, photo, 'thumb', ''))),

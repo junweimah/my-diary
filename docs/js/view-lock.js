@@ -151,10 +151,12 @@ export async function lockView(app) {
   };
   document.addEventListener('keydown', onKey);
   setPin('');
+  const view = screen(el('p', { class: 'pin-prompt' }, 'Enter your PIN'), dots, line, pad, el('button', { type: 'button', class: 'link', onclick: app.forgotPin }, 'Forgot PIN?'));
+  view.classList.add('locked');
   const ms = await app.vault.waitMs();
   if (ms) wait(ms);
   return {
-    el: screen(el('p', { class: 'pin-prompt' }, 'Enter your PIN'), dots, line, pad, el('button', { type: 'button', class: 'link', onclick: app.forgotPin }, 'Forgot PIN?')),
+    el: view,
     destroy() {
       clearInterval(timer);
       document.removeEventListener('keydown', onKey);
