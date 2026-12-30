@@ -1,6 +1,7 @@
 // Works out the numbers for the Stats screen, all on this device.
 import { addDays, format, monthName, shortDate } from './dates.js';
 import { hasDiary } from './journal.js';
+import { groupsOf, MOOD_GROUPS } from './moods.js';
 import { addMonths } from './search.js';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -157,6 +158,9 @@ export function statsFor(dates, { period, date, today }) {
   const moodsBefore = tally(before ? inRange(before).flatMap((day) => day.moods) : []);
   const moods = ranked(tally(days.flatMap((day) => day.moods))).map((mood) => ({ ...mood, before: before ? moodsBefore.get(mood.id) ?? 0 : null }));
 
+  // Days in each calendar colour. A day with moods from two groups counts in both.
+  const dayGroups = days.map((day) => groupsOf(day.moods));
+
   const split = (parts) => parts.map((part) => {
     const own = inRange(part);
     return { ...part, isFuture: part.from > today, written: own.filter((day) => day.isWritten).length, words: sum(own, (day) => day.words), moods: tally(own.flatMap((day) => day.moods)) };
@@ -170,6 +174,8 @@ export function statsFor(dates, { period, date, today }) {
     range, isOpen, hasBefore: Boolean(before), first, possible,
     written: written.length, words: sum(days, (day) => day.words), photos: sum(days, (day) => day.photos), gratitudes: sum(days, (day) => day.items.length),
     moodDays: days.filter((day) => day.moods.length).length, moods,
+    groups: MOOD_GROUPS.map(({ id, label }) => ({ id, label, count: dayGroups.filter((ids) => ids.includes(id)).length })),
+    hasMixedDays: dayGroups.some((ids) => ids.length > 1),
     overTime: split(partsOf(period, range)),
     writing: split(partsOf(period, range, { isFine: true })),
     byWeekday: WEEKDAYS.map((label, i) => ({ label, name: format(addDays('2024-01-01', i), { weekday: 'long' }), moods: tally(days.filter((day) => weekdayOf(day.date) === i).flatMap((day) => day.moods)) })),

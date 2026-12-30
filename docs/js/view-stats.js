@@ -1,6 +1,7 @@
 // The Stats screen: moods, writing and gratitudes for a week, month, year or all time.
 import { addDays, format, fullDate, monthName, today } from './dates.js';
 import { connectionLine, count, el, iconButton, number } from './ui.js';
+import { groupsOf } from './moods.js';
 import { groupDays, partsOf, rangeName, rangeOf, statsFor, stepDate, streaks } from './stats.js';
 import { pageHead } from './shell.js';
 import { showEntries } from './view-home.js';
@@ -48,6 +49,24 @@ export function statsView(app) {
   // A line of text that says what the mark under your finger or mouse stands for.
   const readout = (text) => el('p', { class: 'readout', 'aria-live': 'polite' }, text);
 
+  // ---- the mood colours ----
+
+  function mixPanel(stats) {
+    const groups = stats.groups.filter((group) => group.count);
+    const most = Math.max(...groups.map((group) => group.count));
+    const top = groups.filter((group) => group.count === most);
+    const line = [stats.written ? `You wrote on ${number(stats.written)} of ${count(stats.possible, 'day')}.` : 'Nothing written in this period.',
+      top.length && top.length < 3 && `${top.map((group) => group.label).join(' and ')} days came up most.`].filter(Boolean).join(' ');
+    return el('section', { class: 'panel mix-panel' }, el('h2', {}, line),
+      groups.length > 0 && el('div', { class: 'mix', role: 'img', 'aria-label': groups.map((group) => `${group.label}: ${count(group.count, 'day')}`).join(', ') }, groups.map((group) => {
+        const part = el('span', { class: `mix-part ${group.id}`, title: `${group.label}: ${count(group.count, 'day')}` }, number(group.count));
+        part.style.flexGrow = String(group.count);
+        return part;
+      })),
+      groups.length > 0 && el('ul', { class: 'mix-key' }, groups.map((group) => el('li', {}, el('i', { class: `swatch ${group.id}`, 'aria-hidden': 'true' }), group.label))),
+      stats.hasMixedDays && el('p', { class: 'hint' }, 'Number of days. A day with two kinds of mood counts in both.'));
+  }
+
   // ---- key figures ----
 
   function figures(stats, streak) {
@@ -73,6 +92,8 @@ export function statsView(app) {
     const rows = list.map((mood) => {
       const bar = el('span', { class: 'bar' });
       bar.style.setProperty('--size', mood.count / most);
+      const [group] = groupsOf([mood.id]);
+      if (group) bar.classList.add('coloured', group);
       return el('li', {}, el('button', {
         type: 'button', 'aria-pressed': String(picked === mood.id), 'aria-label': `${app.mood(mood.id).label}, ${count(mood.count, 'day')}`,
         onclick() { picked = picked === mood.id ? null : mood.id; update(); },
@@ -265,7 +286,7 @@ export function statsView(app) {
       body.replaceChildren(el('p', { class: 'empty' }, journal.isLoaded ? 'Your statistics will appear here once you have written an entry.' : 'Your statistics will appear here once you\'re connected to Google.'));
       return;
     }
-    body.replaceChildren(...[figures(stats, streaks(dates, now)), daysPanel(stats), moodPanel(stats), matrixPanel(stats), wordsPanel(stats), pairPanel(stats), topicPanel(stats)].filter(Boolean));
+    body.replaceChildren(...[mixPanel(stats), figures(stats, streaks(dates, now)), daysPanel(stats), moodPanel(stats), matrixPanel(stats), wordsPanel(stats), pairPanel(stats), topicPanel(stats)].filter(Boolean));
   }
 
   update();

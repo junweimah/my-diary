@@ -13,6 +13,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 - **On this day** shows what you wrote on the same date in past years, with a photo. Swipe for more years.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
   - The colour behind a day is its mood: green for good, blue for calm, pale oat for neutral, purple for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
+  - **Year** shows every day of a year as a small square in its mood colour. Tap a month to open it. **Photos** lists the photos by month.
 - Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
 - Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
@@ -24,12 +25,12 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Needs your choice**: the day was also changed on another device. Open it to choose a version.
   - **Photos**, at the top of the calendar, shows every photo by month, newest first. Tap one to open its day.
 - Tap a photo in an entry to see it on the whole screen. Swipe or use the arrows for the next one, and tap the photo to hide the buttons.
-- **Stats** counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
+- **Stats** opens with a bar of your days in each mood colour. It counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
 - **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. **Text size** makes everything smaller or larger. Both are remembered separately on each device.
 
 ## Keeping your own copy
 
-**Settings**, then **Export with photos**, puts the whole diary in one zip: `diary.json` with everything, `diary.csv` and `gratitude.csv` for Excel or Google Sheets, and the photos by year. **Export text only** is quicker and much smaller.
+**Settings**, then **Export** and **Export with photos**, puts the whole diary in one zip: `diary.json` with everything, `diary.csv` and `gratitude.csv` for Excel or Google Sheets, and the photos by year. **Export text only** is quicker and much smaller.
 
 - The zip is **not encrypted**. Anyone who has it can read your diary, so keep it somewhere private.
 - Drafts that have not synced are not in it. The export reads what is saved in Google.
@@ -38,7 +39,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 
 ## Importing an old diary
 
-**Settings**, then **Import old diary**, brings in backups from two older apps. Use a PC, and keep the backup files until you are happy with the result.
+**Settings**, then **Old diary** and **Import old diary**, brings in backups from two older apps. Use a PC, and keep the backup files until you are happy with the result.
 
 1. **Check.** Choose the folder of zips that the My Diary app backs up to Dropbox (one big zip with those zips inside also works), the TXT export from the same app, and the CSV export from the gratitude app. The report shows totals per year, photos that are missing or damaged, days with two entries, empty days, and which mood each old mood becomes. This step saves nothing.
 2. **Try a few.** About 10 entries are picked for you, and you can change them. Look at them in the app. **Remove trial data** takes them out again.

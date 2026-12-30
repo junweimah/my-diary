@@ -1,9 +1,14 @@
-import { ask, connectionLine, count, el, iconButton, number } from './ui.js';
+import { ask, connectionLine, count, el, icon, iconButton, number } from './ui.js';
 import { fullDate } from './dates.js';
 import { getTextSize, getTheme, setTextSize, setTheme, TEXT_SIZE, THEMES } from './theme.js';
 import { checkNewPin, pinInput } from './view-lock.js';
 
 const size = (bytes) => (bytes < 1e5 ? 'under 0.1 MB' : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+
+const rowText = (title, note) => el('span', {}, title, note && el('span', { class: 'hint' }, note));
+// A line that opens in place, and one that acts at once.
+const fold = (title, note, ...children) => el('details', { class: 'row' }, el('summary', {}, rowText(title, note), icon('next')), el('div', { class: 'row-body' }, ...children));
+const rowButton = (title, note, onclick, { kind = '', hasArrow = false } = {}) => el('button', { type: 'button', class: `row ${kind}`, onclick }, rowText(title, note), hasArrow && icon('next'));
 
 // Download everything as one zip.
 function exportSection(app) {
@@ -25,13 +30,18 @@ function exportSection(app) {
     exporter.resume();
   }, '');
   const cancel = button('Stop', exporter.cancel);
-  return {
-    el: el('section', {}, el('h2', {}, 'Export'),
+  const row = fold('Export', 'One zip, with or without photos',
       el('p', { class: 'hint' }, 'Download your whole diary as one zip, with JSON, CSV and photos. The zip is not encrypted, so keep it somewhere private.'),
-      bar, text, message, el('div', { class: 'choices' }, withPhotos, textOnly, save, resume, cancel)),
+      bar, text, message, el('div', { class: 'choices' }, withPhotos, textOnly, save, resume, cancel));
+  let wasIdle = true;
+  return {
+    el: row,
     update() {
       const { status, done, total, message: note, reason, result } = exporter.state;
       const isActive = status === 'running' || status === 'paused';
+      // An export that is running or ready shows itself, but can still be folded away.
+      if (wasIdle && status !== 'idle') row.open = true;
+      wasIdle = status === 'idle';
       bar.hidden = !isActive;
       bar.max = total || 1;
       bar.value = done;
@@ -53,9 +63,7 @@ function themeSection() {
   const buttons = THEMES.map(([id, label]) => el('button', { type: 'button', onclick: () => { setTheme(id); mark(); } }, label));
   function mark() { buttons.forEach((button, i) => { button.ariaPressed = String(THEMES[i][0] === getTheme()); }); }
   mark();
-  return el('section', {}, el('h2', {}, 'Theme'),
-    el('div', { class: 'segments', role: 'group', 'aria-label': 'Theme' }, buttons),
-    el('p', { class: 'hint' }, 'Only changes this device.'));
+  return el('div', { class: 'setting' }, el('h3', {}, 'Theme'), el('div', { class: 'segments', role: 'group', 'aria-label': 'Theme' }, buttons));
 }
 
 // The sample follows the slider. The whole app follows when you let go, so the slider stays put under your finger.
@@ -78,22 +86,22 @@ function textSizeSection() {
     setTextSize(size);
     slider.value = size;
     preview(size);
-    reset.disabled = size === TEXT_SIZE.normal;
+    reset.hidden = size === TEXT_SIZE.normal;
     if (slider.isConnected) window.scrollBy({ top: slider.getBoundingClientRect().top - top, behavior: 'instant' });
   }
   slider.value = getTextSize();
   preview(getTextSize());
-  reset.disabled = getTextSize() === TEXT_SIZE.normal;
-  return el('section', {}, el('h2', {}, 'Text size'),
+  reset.hidden = getTextSize() === TEXT_SIZE.normal;
+  return el('div', { class: 'setting' }, el('h3', {}, 'Text size'),
     el('div', { class: 'text-size' }, el('span', { class: 'small-a', 'aria-hidden': 'true' }, 'A'), slider, el('span', { class: 'big-a', 'aria-hidden': 'true' }, 'A'), value),
-    el('div', { class: 'text-sample' }, sample),
-    el('p', { class: 'hint' }, 'Only changes this device.'), reset);
+    el('div', { class: 'text-sample' }, sample), reset);
 }
 
 export function settingsView(app) {
   const exporting = exportSection(app);
   const connection = connectionLine(app);
   const links = el('p', { class: 'links' });
+  const noLinks = el('p', { class: 'hint' }, 'The links appear once you\'re connected to Google.');
 
   const old = pinInput('Current PIN');
   const first = pinInput('New PIN');
@@ -129,6 +137,7 @@ export function settingsView(app) {
     connection.update();
     exporting.update();
     const { places } = app;
+    noLinks.hidden = Boolean(places);
     if (!places || links.childElementCount) return;
     const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
     links.append(
@@ -142,18 +151,19 @@ export function settingsView(app) {
     el: el('div', { class: 'page' },
       el('header', { class: 'page-head with-back' }, iconButton('back', 'Back', app.back, { class: 'icon-button only-narrow' }), el('h1', {}, 'Settings'), connection.el),
       el('main', { class: 'settings' },
-        el('section', {}, el('h2', {}, 'Google account'), el('p', {}, app.email), links),
-        themeSection(),
-        textSizeSection(),
-        exporting.el,
-        el('section', {}, el('h2', {}, 'Old diary'),
-          el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),
-          el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'import' }) }, 'Import old diary'),
-          el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'review' }) }, 'Review imported entries')),
-        el('section', {}, el('h2', {}, 'PIN'), form, message),
-        el('section', {}, el('h2', {}, 'This device'),
-          el('button', { type: 'button', class: 'quiet', onclick: () => app.lock() }, 'Lock now'),
-          el('button', { type: 'button', class: 'quiet danger-text', onclick: signOut }, 'Sign out')),
+        el('section', {}, el('h2', {}, 'Look'),
+          themeSection(), textSizeSection(), el('p', { class: 'hint' }, 'These two only change this device.')),
+        el('section', {}, el('h2', {}, 'Your diary'), el('div', { class: 'rows' },
+          exporting.el,
+          fold('Open in Google Drive', 'Your diary Sheet and photo folder', links, noLinks),
+          fold('Old diary', 'Import it and review the entries',
+            el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),
+            el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'import' }) }, 'Import old diary'),
+            el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'review' }) }, 'Review imported entries')))),
+        el('section', {}, el('h2', {}, 'Privacy'), el('div', { class: 'rows' },
+          fold('Change PIN', 'Only for this device', form, message),
+          rowButton('Lock now', 'Asks for your PIN again', () => app.lock()),
+          rowButton('Sign out', app.email && `Signed in as ${app.email}`, signOut, { kind: 'danger-text' }))),
       )),
     update,
   };

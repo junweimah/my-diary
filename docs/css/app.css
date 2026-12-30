@@ -233,6 +233,21 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 .key-count { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .key-moods { grid-column: 2 / -1; color: var(--muted); font-size: 0.875rem; }
 
+/* A whole year. Each month is one button. */
+.year-pick { justify-self: center; border: 0; background-color: transparent; font-family: var(--writing); font-size: min(1.25rem, 6vw); font-weight: 600; }
+.year-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1rem 1rem; margin-bottom: 1rem; }
+.small-month { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; min-height: 0; padding: 0.25rem 0; border: 0; border-radius: 0.375rem; background: none; color: var(--text); text-align: left; }
+.small-month b { font-size: min(0.9375rem, 4vw); font-weight: 500; line-height: 1.4; }
+.small-month[aria-current] b { color: var(--accent); font-weight: 600; }
+.small-month:disabled { opacity: 0.45; }
+.squares { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.squares i { aspect-ratio: 1; border-radius: 2px; }
+.squares .coloured { box-shadow: inset 0 0 0 1px rgb(41 40 33 / 0.14); }
+.squares .written { background: color-mix(in srgb, var(--muted) 45%, var(--bg)); }
+.squares .gap { box-shadow: inset 0 0 0 1px var(--line); }
+.squares .future { background: color-mix(in srgb, var(--line) 35%, transparent); }
+.squares .now { outline: 2px solid var(--accent); }
+
 /* ---- photos by month ---- */
 .calendar-page .small-segments { width: fit-content; margin-bottom: 0.5rem; background: var(--raised); }
 .gallery { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
@@ -284,11 +299,6 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 .mood-label { display: flex; align-items: center; gap: 0.375rem; color: var(--muted); font-size: 0.875rem; }
 .mood-label span { margin-left: 0.125rem; }
 .swatch { flex: none; width: 0.75rem; height: 0.75rem; border: 1px solid rgb(41 40 33 / 0.14); border-radius: 0.25rem; background: var(--group); }
-.swatch.good { --group: var(--mood-good); }
-.swatch.calm { --group: var(--mood-calm); }
-.swatch.neutral { --group: var(--mood-neutral); }
-.swatch.low { --group: var(--mood-low); }
-.swatch.hard { --group: var(--mood-hard); }
 .moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
 .mood { display: grid; justify-items: center; align-content: start; gap: 0.125rem; min-height: 4rem; padding: 0.5rem 0; background: none; color: var(--muted); font-size: min(0.8125rem, max(13px, 3.7vw)); font-weight: 500; line-height: 1.25; overflow-wrap: normal; }
 .emoji { color: var(--text); font-size: 1.625rem; line-height: 1.2; }
@@ -345,6 +355,19 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 }
 
 /* ---- settings ---- */
+.settings section > h2 { font-size: 1.25rem; }
+.settings h3 { font-family: inherit; font-size: 1rem; font-weight: 500; }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.setting .link { justify-self: start; }
+.rows { border-top: 1px solid var(--line); }
+.rows .row { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); }
+.rows .row.danger-text { color: var(--problem); }
+.rows summary, .rows button.row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: 0.75rem 0; font-weight: 500; line-height: 1.4; text-align: left; list-style: none; cursor: pointer; }
+.rows summary::-webkit-details-marker { display: none; }
+.rows .row > .hint, .rows span > .hint { display: block; font-size: 0.9375rem; font-weight: 400; overflow-wrap: anywhere; }
+.rows summary .icon { flex: none; color: var(--muted); transition: transform 0.15s; }
+.rows [open] > summary .icon { transform: rotate(90deg); }
+.row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 0.25rem 0 1.25rem; }
 .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
 .settings section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; max-width: 24rem; }
 .links { display: grid; gap: 0.5rem; }
@@ -462,6 +485,7 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
 .period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 1rem; }
 .segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0.1875rem; border-radius: 0.875rem; background: var(--raised); }
 .period > .segments { flex: 1 1 18rem; max-width: 26rem; }
+.period > .segments button { padding-inline: 0.25rem; font-size: min(1rem, 4.4vw); }
 .segments button { min-height: 2.625rem; padding: 0.25rem 0.75rem; border-radius: 0.6875rem; background: none; color: var(--muted); font-weight: 500; }
 .segments button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .stepper { flex: 1 1 18rem; display: flex; align-items: center; justify-content: space-between; max-width: 26rem; min-height: 3rem; }
@@ -472,6 +496,13 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
 section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.625rem; }
 .panel h2 { font-size: 1.125rem; }
 .panel ul, .panel ol { margin: 0; padding: 0; list-style: none; }
+/* How many days fell in each calendar colour. */
+.mix-panel h2 { font-size: 1.1875rem; font-weight: 500; line-height: 1.45; text-wrap: balance; }
+.mix { display: flex; gap: 2px; height: 2.75rem; border-radius: 0.625rem; overflow: hidden; }
+.mix-part { flex: 1 0 auto; width: 0; min-width: max-content; display: grid; place-items: center; padding-inline: min(0.375rem, 1.4vw); background: var(--group); box-shadow: inset 0 0 0 1px rgb(41 40 33 / 0.14); color: var(--on-mood); font-size: min(0.9375rem, 4vw); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mix-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.375rem; max-width: 26rem; font-size: min(0.875rem, 3.5vw); }
+.mix-key li { display: flex; align-items: center; gap: min(0.375rem, 1.5vw); }
+.good { --group: var(--mood-good); } .calm { --group: var(--mood-calm); } .neutral { --group: var(--mood-neutral); } .low { --group: var(--mood-low); } .hard { --group: var(--mood-hard); }
 .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.125rem 1rem; margin: 0; }
 .figure { display: grid; align-content: start; }
 .figure dt { color: var(--muted); font-size: 0.9375rem; }
@@ -508,6 +539,7 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
 .bar-heads { white-space: nowrap; display: flex; justify-content: flex-end; gap: 0.625rem; margin-bottom: -0.5rem; color: var(--muted); font-size: 0.8125rem; }
 .track { display: block; height: 0.875rem; }
 .bar { display: block; width: max(3px, calc(var(--size) * 100%)); height: 100%; border-radius: 0 4px 4px 0; background: var(--lit-3); }
+.bar.coloured { background: var(--group); box-shadow: inset 0 0 0 1px rgb(41 40 33 / 0.14); }
 .mood-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; line-height: 1.25; }
 .mood-name .emoji { flex: none; width: 1.5rem; font-size: 1.25rem; text-align: center; }
 .mood-label, .topic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -619,7 +651,8 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
   .settings.importing { grid-template-columns: minmax(0, 1fr); }
   .figures { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 1.25rem 1.5rem; }
   .stats { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .figures { grid-column: 1 / -1; }
+  .figures, .mix-panel { grid-column: 1 / -1; }
+  .year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
   .days-panel, .matrix-panel { grid-column: span 7; }
   .moods-panel, .words-panel { grid-column: span 5; }
   .pairs-panel, .topics-panel { grid-column: span 6; }
@@ -635,6 +668,7 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
 }
 /* The list and the entry side by side. */
 @media (min-width: 75rem) {
+  .year-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .split { display: grid; grid-template-columns: min(30rem, 36vw) minmax(0, 1fr); }
   .split > .page { margin: 0; padding-inline: 1.5rem; }
   .split .day { width: calc(100% + 1.5rem); margin-inline: -0.75rem; padding: 0.875rem 0.75rem; }

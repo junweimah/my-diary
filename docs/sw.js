@@ -2,10 +2,10 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}674554f8433d`;
+const CACHE = `${PREFIX}b58c5dfa6a5e`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
-  "css/app.css": "18da87d101f153837ab7cccab389fae8df2e959290dc02e2d236c77aab4919c0",
+  "css/app.css": "7962c2fdc0f4ce77c41f2285afc9eeddc7946034c7f760bbabf12c5d15215495",
   "fonts/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
   "fonts/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
   "fonts/lora-latin-ext.woff2": "69106bfe3e8d32ceed93948e122c005df7777ba7140cef5a15405262959f39df",
@@ -37,12 +37,12 @@ const FILES = {
   "js/photos.js": "5911fede4ddc210492ab163b32c43d618a2486619bd748ece77a5c0c97b843cb",
   "js/search.js": "fc339cc362eefe8d0a8fc2b3465faee4b892c56a5c4fcfe869beda67c1ff525e",
   "js/shell.js": "50fda853a0820af56503f685398e7aad56c8395a53df0ee1199dd736b2d73c51",
-  "js/stats.js": "d3bcf5722cca4ab37098ee40f2d1769180a5e5c14fc0c14758e1ebeb7e2a100c",
+  "js/stats.js": "66c9ba153cf3b751ba88507b39c74ad5c4055dc865102a39ad19f08832ac520b",
   "js/theme.js": "ad44af181fb182939650cd2b9835eecdb90b5525c5e97e213dc5897bdd4022d3",
   "js/ui.js": "5b1350082e1f771ff93ca2dd2c051f3b16ae72ec4b2e72f2c9c7a0e77ac93b57",
   "js/unused-photos.js": "cc343a4f903d860cf8239d8ba6c24636722558fc5dc3c5d3e0a848c512f18d15",
   "js/vault.js": "fcaed1f924d69130758bff7d9b887f13d4026605a9fc48cfad78690fc39508dd",
-  "js/view-calendar.js": "a18c2dbcf03a382d301cc1fecb9b06fa34544aa73f1d60e6dece5126a90e4c12",
+  "js/view-calendar.js": "6f1b971600659b6e5e1f5efcef78130c63f1098289296c6cd685a23d275ef28a",
   "js/view-day.js": "c525cf8502c3694578ce8f47af93b4483715d1059b964b1c9e19a455b4289d38",
   "js/view-editor.js": "a3ef8f1a4af0a9de01f2a1f9a6c2cfaa9637d55d5e173e136991b2ba6ad1cb0c",
   "js/view-gallery.js": "747082332acdacd77cc03c27c9ac96fef1ffd05e7032e1d4cf5f9ebb67f4e4dc",
@@ -52,8 +52,8 @@ const FILES = {
   "js/view-lock.js": "167defc51b8bcd3be49f6ef321f8118cf8e9edceb9df8f9451abe8c78531af53",
   "js/view-photo.js": "2e6b0f3edc20bf9a91e5d86f44d340e7cf4deb25925cfdafcec2e554473cf7f5",
   "js/view-review.js": "c11ebafcbe513a08441e5abd034aef670bb878aae4a45c46f97064f665f8e15a",
-  "js/view-settings.js": "01b85ac8f27869c7970d4f5cc29bf7abdc2a8a596367457dcae7a19c77ee4487",
-  "js/view-stats.js": "d02bda5d95ca024724e2e42d042d1ccd943471f8a3bcd621452c2ecefda8003d",
+  "js/view-settings.js": "fb2e049c157c5b93e6fa4a0cdd8af59150631cd5edacbc42a0397b0bbfed14f6",
+  "js/view-stats.js": "ab2f44f74c4d3a5a3f3157fbc4d43aeebf6ef68ac12360c2e7b1d9447fbb719a",
   "js/view-unused-photos.js": "fbf544dd8e49a3253e7ba74bcea7fedf170b13fc838c84ba6eecdf17139c057a"
 };
 

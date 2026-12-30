@@ -1,5 +1,5 @@
 // One month at a time: mood, mood colour and photo marker for each day, with gaps visible.
-// The same page can show the photos instead.
+// The same page can show a whole year in mood colours, or the photos instead.
 import { format, longDate, monthName, today } from './dates.js';
 import { hasDiary } from './journal.js';
 import { groupBackground, groupsOf, MOOD_GROUPS } from './moods.js';
@@ -11,31 +11,40 @@ import { gallery } from './view-gallery.js';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Remembered, so going back returns to the same month and view.
 let month = null;
-let isGallery = false;
+let mode = 'days';
 
 export function calendarView(app) {
   const { journal } = app;
   const connection = connectionLine(app);
   const heading = el('h2', { class: 'month-name', 'aria-live': 'polite' });
   const grid = el('div', { class: 'calendar' });
+  const yearGrid = el('div', { class: 'year-grid' });
   const summary = el('p', { class: 'hint' });
   const key = el('ul', { class: 'mood-key', 'aria-label': 'What the colours mean' });
   const uncoloured = el('p', { class: 'hint' }, 'Old moods get a colour once they have a name.');
   const picker = el('input', { type: 'month', tabIndex: -1, 'aria-hidden': 'true', onchange: () => picker.value && showMonth(picker.value) });
-  const next = iconButton('next', 'Next month', () => showMonth(addMonths(month, 1)));
+  const yearPicker = el('select', { class: 'year-pick', 'aria-label': 'Year', onchange: () => showMonth(`${yearPicker.value}${month.slice(4)}`) });
+  const monthPick = el('div', { class: 'date-pick' }, el('button', { type: 'button', class: 'month-button', title: 'Choose a month', onclick: () => picker.showPicker() }, heading), picker);
+  const move = (step) => showMonth(addMonths(month, mode === 'year' ? step * 12 : step));
+  const previous = iconButton('back', 'Previous month', () => move(-1));
+  const next = iconButton('next', 'Next month', () => move(1));
   const thisMonth = el('button', { type: 'button', class: 'chip', onclick: () => showMonth(today().slice(0, 7)) }, 'This month');
   const photos = el('div');
-  const monthView = el('div', {}, grid, summary, key, uncoloured, thisMonth);
-  const views = [[false, 'Days'], [true, 'Photos']].map(([value, label]) => el('button', {
-    type: 'button', onclick() { isGallery = value; update(); window.scrollTo(0, 0); },
-  }, label));
+  const monthView = el('div', {}, grid, yearGrid, summary, key, uncoloured, thisMonth);
+  const VIEWS = [['days', 'Days'], ['year', 'Year'], ['photos', 'Photos']];
+  const views = VIEWS.map(([id, label]) => el('button', { type: 'button', onclick: () => showView(id) }, label));
+  function showView(id) {
+    mode = id;
+    update();
+    window.scrollTo(0, 0);
+  }
   let shown = '';
 
   month ??= today().slice(0, 7);
   function showMonth(value) {
     month = value > today().slice(0, 7) ? today().slice(0, 7) : value;
     update();
-    if (isGallery) window.scrollTo(0, 0);
+    if (mode === 'photos') window.scrollTo(0, 0);
   }
 
   function cell(date, items, firstDate) {
@@ -64,6 +73,30 @@ export function calendarView(app) {
     return node;
   }
 
+  // Twelve small months. Each day is a square in its mood colour, and each month opens.
+  function drawYear(byDate, firstDate) {
+    const now = today();
+    yearGrid.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+      const own = `${month.slice(0, 4)}-${String(i + 1).padStart(2, '0')}`;
+      let written = 0;
+      const squares = monthGrid(own).map((date) => {
+        if (!date) return el('i', { class: 'none' });
+        const items = byDate.get(date) ?? [];
+        if (items.some(hasDiary)) written += 1;
+        const groups = groupsOf(items.flatMap((item) => item.moods));
+        const isGap = !items.length && firstDate && date > firstDate && date < now;
+        const node = el('i', { class: [date > now ? 'future' : groups.length ? 'coloured' : items.length ? 'written' : isGap ? 'gap' : '', date === now && 'now'].filter(Boolean).join(' ') });
+        node.style.setProperty('background-image', groupBackground(groups));
+        return node;
+      });
+      return el('button', {
+        type: 'button', class: 'small-month', disabled: own > now.slice(0, 7), 'aria-current': own === now.slice(0, 7) ? 'date' : null,
+        'aria-label': `${monthName(`${own}-01`)}, ${written} ${written === 1 ? 'day' : 'days'} written`,
+        onclick() { month = own; showView('days'); },
+      }, el('b', {}, format(`${own}-01`, { month: 'long' })), el('span', { class: 'squares', 'aria-hidden': 'true' }, squares));
+    }));
+  }
+
   function drawKey(byDate) {
     const dayMoods = [...byDate.values()].map((items) => items.flatMap((item) => item.moods));
     key.replaceChildren(...MOOD_GROUPS.map((group) => {
@@ -79,32 +112,53 @@ export function calendarView(app) {
   function update() {
     connection.update();
     const all = journal.listDays();
-    const days = isGallery ? all : all.filter((day) => day.date.startsWith(month));
+    const isGallery = mode === 'photos';
+    const isYear = mode === 'year';
+    const year = month.slice(0, 4);
+    const days = isGallery ? all : all.filter((day) => day.date.startsWith(isYear ? year : month));
     const firstDate = all.at(-1)?.date;
-    const state = JSON.stringify([isGallery, month, today(), firstDate, days, journal.moods]);
+    const state = JSON.stringify([mode, month, today(), firstDate, days, journal.moods]);
     if (state === shown) return;
     shown = state;
 
     heading.textContent = monthName(`${month}-01`);
     picker.value = month;
     picker.max = today().slice(0, 7);
-    next.disabled = month >= today().slice(0, 7);
-    thisMonth.hidden = next.disabled;
-    views.forEach((button, i) => { button.ariaPressed = String(Boolean(i) === isGallery); });
+    const thisYear = today().slice(0, 4);
+    const firstYear = (firstDate ?? today()).slice(0, 4);
+    next.disabled = isYear ? year >= thisYear : month >= today().slice(0, 7);
+    previous.disabled = isYear && year <= firstYear;
+    [[previous, 'Previous'], [next, 'Next']].forEach(([button, word]) => { button.title = button.ariaLabel = `${word} ${isYear ? 'year' : 'month'}`; });
+    thisMonth.hidden = isYear || next.disabled;
+    monthPick.hidden = isYear;
+    yearPicker.hidden = !isYear;
+    const years = Array.from({ length: Math.max(1, thisYear - Math.min(firstYear, year) + 1) }, (_, i) => String(thisYear - i));
+    yearPicker.replaceChildren(...years.map((value) => el('option', { value }, value)));
+    yearPicker.value = year;
+    grid.hidden = isYear;
+    yearGrid.hidden = !isYear;
+    views.forEach((button, i) => { button.ariaPressed = String(VIEWS[i][0] === mode); });
     monthView.hidden = isGallery;
     photos.hidden = !isGallery;
     photos.replaceChildren(...(isGallery ? [gallery(app, days, month)] : []));
     if (isGallery) return;
     const byDate = Map.groupBy(days, (day) => day.date);
+    drawKey(byDate);
+    const written = new Set(days.filter(hasDiary).map((day) => day.date)).size;
+    const writtenText = `${written} ${written === 1 ? 'day' : 'days'} written`;
+    if (isYear) {
+      drawYear(byDate, firstDate);
+      const empty = yearGrid.querySelectorAll('.gap').length;
+      summary.textContent = [writtenText, empty && `${empty} empty`].filter(Boolean).join(' · ') + `. ${yearGrid.querySelector('.written') ? 'Grey days have no mood. ' : ''}Tap a month to open it.`;
+      return;
+    }
     const dates = monthGrid(month);
     grid.replaceChildren(
       ...WEEKDAYS.map((name) => el('span', { class: 'weekday', 'aria-hidden': 'true' }, name)),
       ...dates.map((date) => (date ? cell(date, byDate.get(date) ?? [], firstDate) : el('span'))),
     );
-    drawKey(byDate);
-    const written = new Set(days.filter(hasDiary).map((day) => day.date)).size;
     const gaps = grid.querySelectorAll('.gap').length;
-    summary.textContent = [`${written} ${written === 1 ? 'day' : 'days'} written`, gaps && `${gaps} empty. Tap an empty day to write it.`].filter(Boolean).join(' · ');
+    summary.textContent = [writtenText, gaps && `${gaps} empty. Tap an empty day to write it.`].filter(Boolean).join(' · ');
   }
 
   update();
@@ -114,9 +168,7 @@ export function calendarView(app) {
       el('main', {},
         el('div', { class: 'segments small-segments', role: 'group', 'aria-label': 'Show' }, views),
         el('div', { class: 'month-bar' },
-          iconButton('back', 'Previous month', () => showMonth(addMonths(month, -1))),
-          el('div', { class: 'date-pick' }, el('button', { type: 'button', class: 'month-button', title: 'Choose a month', onclick: () => picker.showPicker() }, heading), picker),
-          next),
+          previous, monthPick, yearPicker, next),
         monthView, photos)),
     update,
   };

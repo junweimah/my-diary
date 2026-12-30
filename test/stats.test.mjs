@@ -65,3 +65,11 @@ test('gratitude words skip common ones and count each day once', () => {
 test('an empty diary gives zeros, not errors', () => {
   for (const period of ['week', 'month', 'year', 'all']) assert.equal(run([], { period }).written, 0);
 });
+
+test('days are counted in each mood colour, and a mixed day counts in both', () => {
+  const day = (date, moods) => ({ date, title: 'x', content: 'words', moods, photos: [], items: [] });
+  const stats = run([day('2026-03-01', ['happy', 'joyful']), day('2026-03-02', ['happy', 'sad']), day('2026-03-03', ['mood_basic_099']), day('2026-02-01', ['angry'])]);
+  assert.deepEqual(stats.groups.filter((group) => group.count).map((group) => [group.id, group.count]), [['good', 2], ['low', 1]]);
+  assert.equal(stats.hasMixedDays, true);
+  assert.equal(run([day('2026-03-01', ['happy', 'joyful'])]).hasMixedDays, false);
+});
