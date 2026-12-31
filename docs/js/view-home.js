@@ -5,6 +5,7 @@ import { excerpt, isFiltering, markWords, matches, onThisDay, wordsIn } from './
 import { connectionLine, el, icon, iconButton, onceVisible, photoImage, statusText } from './ui.js';
 import { pageHead } from './shell.js';
 import { dayView } from './view-day.js';
+import { showRecapCard } from './view-recap.js';
 
 const PAGE = 40;
 const DAY_PHOTOS = 5;
@@ -32,6 +33,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
   const connection = connectionLine(app);
   const missed = el('button', { type: 'button', class: 'missed', onclick: () => app.go({ view: 'editor', date: addDays(today(), -1) }) });
   const notice = el('div', { class: 'reminder' });
+  const recap = el('div', { class: 'recap-card' });
   const memories = el('section', { class: 'memories' });
   const list = el('div', { class: 'days' });
   const pane = el('div', { class: 'pane' });
@@ -73,6 +75,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
     app.go({ view: 'home', search: true });
     window.scrollTo(0, 0);
   }, { class: 'icon-button find only-narrow' });
+  const openRandom = iconButton('random', 'Open a random day', () => app.openRandomDay(), { class: 'icon-button random' });
   const filters = el('div', { class: 'filters', role: 'search' },
     iconButton('back', 'Close search', app.back, { class: 'icon-button only-narrow' }),
     el('label', { class: 'search' }, icon('search'), searchBox),
@@ -95,6 +98,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
     photoToggle.setAttribute('aria-pressed', String(filter.photos));
     filters.hidden = !days.length && !isSearch;
     openSearch.hidden = !days.length;
+    openRandom.hidden = !days.some((day) => day.status === 'saved');
   }
 
   // ---- reading beside the list ----
@@ -229,7 +233,8 @@ export function homeView(app, { search: isSearch = false } = {}) {
       el('span', {}, el('b', {}, 'Yesterday'), ` ${shortDate(yesterday)}`, el('span', { class: 'hint' }, 'Nothing written yet. Tap to write.')), icon('next'));
     showMemories(days, now);
     missed.hidden = isSearch || isSearching || !isMissing;
-    if (isSearch || isSearching) memories.hidden = true;
+    showRecapCard(app, recap, days, now);
+    if (isSearch || isSearching) memories.hidden = recap.hidden = true;
 
     found = isSearching ? days.filter((day) => matches(day, filter)) : days;
     results.hidden = !isSearching;
@@ -252,7 +257,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
   update();
   return {
     el: el('div', { class: 'split' },
-      el('div', { class: `page entries${isSearch ? ' searching' : ''}` }, pageHead(app, 'Entries', connection, openSearch), el('main', {}, notice, filters, missed, memories, results, list)), pane),
+      el('div', { class: `page entries${isSearch ? ' searching' : ''}` }, pageHead(app, 'Entries', connection, [openRandom, openSearch]), el('main', {}, notice, filters, recap, missed, memories, results, list)), pane),
     update,
     ready: () => { if (isSearch && narrow.matches && !isFiltering(filter)) searchBox.focus({ preventScroll: true }); },
     destroy() {

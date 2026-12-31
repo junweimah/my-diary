@@ -14,6 +14,8 @@ import { settingsView } from './view-settings.js';
 import { importView } from './view-import.js';
 import { reviewView } from './view-review.js';
 import { statsView } from './view-stats.js';
+import { recapView, recapsView } from './view-recap.js';
+import { pickRandomDay } from './random-day.js';
 import { createShell } from './shell.js';
 import { createExporter } from './export.js';
 import { createImporter } from './import-run.js';
@@ -47,7 +49,7 @@ let isCovered = false; // the PIN screen is up while an import or export carries
 let hiddenAt = 0;
 let lockTimer;
 let lastSync = 0;
-const scrolls = {}; // where the entry list and the calendar were left
+const scrolls = {}; // where the entry list, the calendar, the stats and the recaps were left
 
 // Google's script may not have loaded yet, for example when offline.
 const authNow = {
@@ -81,20 +83,27 @@ function show(next, route = null) {
   shell.update();
 }
 
+function toPlace() {
+  const place = scrolls[view.name];
+  window.scrollTo(0, place ? place + shell.offset : 0);
+}
+
 function render(route) {
-  if (view?.name) scrolls[view.name] = window.scrollY;
+  if (view?.name) scrolls[view.name] = Math.max(0, window.scrollY - shell.offset);
   if (route.view === 'day') {
     const next = dayView(app, route);
     show(next, route);
     if (!next.exists) return history.back(); // deleted since, so skip past it
   } else if (route.view === 'editor') show(editorView(app, route), route);
   else if (route.view === 'calendar') show(Object.assign(calendarView(app), { name: 'calendar' }), route);
-  else if (route.view === 'stats') show(statsView(app), route);
+  else if (route.view === 'stats') show(Object.assign(statsView(app), { name: 'stats' }), route);
+  else if (route.view === 'recaps') show(Object.assign(recapsView(app), { name: 'recaps' }), route);
+  else if (route.view === 'recap') show(Object.assign(recapView(app, route), { name: `recap ${route.month}` }), route);
   else if (route.view === 'settings') show(settingsView(app), route);
   else if (route.view === 'import') show(importView(app), route);
   else if (route.view === 'review') show(reviewView(app), route);
   else show(Object.assign(homeView(app, route), { name: route.search ? 'search' : 'home' }), { ...route, view: 'home' });
-  window.scrollTo(0, scrolls[view.name] ?? 0);
+  toPlace();
   view.ready?.();
 }
 
@@ -123,6 +132,9 @@ const app = {
 
   // Screens are kept in the browser's history so the phone's Back button works.
   go(route, { replace = false } = {}) {
+    // A recap opens at its start. Only going back returns to where it was left.
+    if (route.view === 'recap') delete scrolls[`recap ${route.month}`];
+    if (route.view === 'recaps') delete scrolls.recaps;
     history[replace ? 'replaceState' : 'pushState'](route, '');
     render(route);
   },
@@ -131,6 +143,12 @@ const app = {
   openDay(day) {
     const isUnfinished = ['draft', 'problem', 'conflict'].includes(day.status);
     app.go({ view: isUnfinished ? 'editor' : 'day', date: day.date, entryId: day.entryId });
+  },
+
+  // From a random day the next one takes its place, so closing always leads back to where you started.
+  openRandomDay(current = null) {
+    const day = pickRandomDay(journal.listDays(), { current });
+    if (day) app.go({ view: 'day', date: day.date, entryId: day.entryId, random: true }, { replace: Boolean(current) });
   },
 
   // Must run soon after a tap, or the browser may block Google's window.
@@ -260,6 +278,9 @@ window.addEventListener('popstate', (event) => {
   if (!unlocked) return;
   document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
   render(event.state ?? { view: 'home' });
+  // The browser also scrolls to where the page was, but doesn't know the sync banner may have come or gone.
+  const { name } = view;
+  if (name) requestAnimationFrame(() => { if (view.name === name) toPlace(); });
 });
 
 document.addEventListener('visibilitychange', () => {

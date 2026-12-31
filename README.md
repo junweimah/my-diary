@@ -10,6 +10,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 - A day can have several moods. In the Sheet they are saved in one cell, separated by commas.
 - If yesterday is empty, a line at the top of the list lets you write it. It goes away once you have.
 - Search looks in titles, text and gratitudes. On a phone it opens from the button at the top. You can also filter by mood, year, or entries with photos.
+- The crossed arrows at the top of Entries open a **random day** from any year. Tap them again for another one. **Close** takes you back to where you were in the list. Every day comes up once before any repeats.
 - **On this day** shows what you wrote on the same date in past years, with a photo. Swipe for more years.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
   - The colour behind a day is its mood: green for good, blue for calm, pale oat for neutral, purple for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
@@ -17,7 +18,8 @@ A private diary and gratitude web app for one person. It is a static website wit
 - Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
 - Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
-- The status at the top tells you where your writing is:
+- A banner at the top says **Syncing with Google**. It turns green when Google has everything, then goes away. If something is wrong, a line under the title says so, with a button to try again.
+- While you write, the status at the top tells you where your writing is:
   - **Draft**: only on this device, not saved yet.
   - **Saving…**: being sent to Google.
   - **Saved**: Google has confirmed it.
@@ -26,6 +28,8 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Photos**, at the top of the calendar, shows every photo by month, newest first. Tap one to open its day.
 - Tap a photo in an entry to see it on the whole screen. Swipe or use the arrows for the next one, and tap the photo to hide the buttons.
 - **Stats** opens with a bar of your days in each mood colour. It counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
+  - **Your moods, day by day** draws a line through your week or month. It follows the first mood you picked each day, smaller dots are the other moods of that day, and weekends are shaded. For a year or longer it counts the days in each mood colour instead.
+- **Monthly recaps** sums up a month: how it felt, the days that stood out, what happened, photos and gratitudes. In the first week of a month, a card in Entries opens the recap of the month before. Every earlier month is under **Stats**, then **Monthly recaps**. Recaps are made on your device, without AI, and follow any change you make to an entry.
 - **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. **Text size** makes everything smaller or larger. Both are remembered separately on each device.
 
 ## Keeping your own copy

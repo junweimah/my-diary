@@ -36,17 +36,21 @@ const ICONS = {
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01',
   photo: 'M4 7h3.5l1.5-2h6l1.5 2H20v12H4ZM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z',
   calendar: 'M5 6h14v14H5ZM5 10.5h14M9 3.5V8M15 3.5V8',
+  random: 'M3.5 7H7c4.8 0 5.2 10 10 10h3.2M3.5 17H7c1.7 0 2.8-1.3 3.7-3M13.3 10c.9-1.7 2-3 3.7-3h3.2M17.7 4.5L20.2 7l-2.5 2.5M17.7 14.5l2.5 2.5-2.5 2.5',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  sync: 'M19.5 12a7.5 7.5 0 0 1-13.4 4.6M4.5 12a7.5 7.5 0 0 1 13.4-4.6M18.5 3.5v4.3h-4.3M5.5 20.5v-4.3h4.3',
 };
 
+export function svg(tag, attributes = {}) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+  return node;
+}
+
 export function icon(name) {
-  const make = (tag, attributes) => {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
-    return node;
-  };
-  const svg = make('svg', { viewBox: '0 0 24 24', class: `icon icon-${name}`, 'aria-hidden': 'true' });
-  svg.append(make('path', { d: ICONS[name] }));
-  return svg;
+  const node = svg('svg', { viewBox: '0 0 24 24', class: `icon icon-${name}`, 'aria-hidden': 'true' });
+  node.append(svg('path', { d: ICONS[name] }));
+  return node;
 }
 
 export const iconButton = (name, label, onclick, props = {}) => el('button', {
@@ -106,7 +110,8 @@ const STATUS = {
 };
 export const statusText = (status) => STATUS[status];
 
-// The line that says whether the diary is connected to Google.
+// Says when the diary is not connected to Google. While all is well it stays hidden,
+// because the banner at the top already tells when the diary syncs (shell.js).
 export function connectionLine(app) {
   const line = el('div', { class: 'connection', role: 'status' });
   let shown = null;
@@ -115,7 +120,7 @@ export function connectionLine(app) {
     update() {
       const { state, message } = app.journal.connection;
       const text = app.authMessage || {
-        ok: 'Up to date', syncing: 'Syncing with Google…', error: message,
+        ok: '', syncing: '', error: message,
         offline: 'Offline. Changes stay on this device until you\'re back online.',
         signed_out: 'Not connected to Google. Drafts stay on this device.',
       }[state];
@@ -123,7 +128,7 @@ export function connectionLine(app) {
       shown = state + text;
       const action = { signed_out: 'Reconnect', offline: 'Try again', error: 'Try again' }[state];
       line.classList.toggle('needs-action', Boolean(action));
-      line.classList.toggle('quiet', !app.authMessage && ['ok', 'syncing'].includes(state));
+      line.hidden = !text;
       line.replaceChildren(el('span', {}, text), ...(action ? [el('button', { type: 'button', class: 'small', onclick: app.connect }, action)] : []));
     },
   };

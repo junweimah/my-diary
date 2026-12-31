@@ -5,6 +5,8 @@ import { groupsOf } from './moods.js';
 import { groupDays, partsOf, rangeName, rangeOf, statsFor, stepDate, streaks } from './stats.js';
 import { pageHead } from './shell.js';
 import { showEntries } from './view-home.js';
+import { moodLinePanel } from './view-mood-line.js';
+import { recapsLink } from './view-recap.js';
 
 const PERIODS = [['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']];
 const TOP_MOODS = 8;
@@ -116,8 +118,14 @@ export function statsView(app) {
     const moods = stats.moods.slice(0, TOP_MOODS);
     const most = Math.max(...moods.flatMap(({ id }) => parts.map((part) => part.moods.get(id) ?? 0)));
     const unit = { week: 'day', month: 'week', year: 'month', all: 'year' }[period];
-    const choice = (kind, label) => el('button', { type: 'button', 'aria-pressed': String(parts === (kind === 'time' ? stats.overTime : stats.byWeekday)), onclick() { matrixKind = kind; update(); } }, label);
-    return panel('matrix-panel', 'Moods over time',
+    const choice = (kind, label) => el('button', { type: 'button', 'aria-pressed': String(parts === (kind === 'time' ? stats.overTime : stats.byWeekday)), onclick() { matrixKind = kind; swap(); } }, label);
+    // Only this table is drawn again. Rebuilding the whole page could move it under your finger.
+    const swap = () => {
+      const next = matrixPanel(stats);
+      own.replaceWith(next);
+      next.querySelector('.segments [aria-pressed="true"]').focus({ preventScroll: true });
+    };
+    const own = panel('matrix-panel', 'Moods over time',
       canSwitch && el('div', { class: 'segments small-segments', role: 'group', 'aria-label': 'Group by' }, choice('time', `By ${unit}`), choice('weekday', 'By weekday')),
       el('div', { class: 'matrix-scroll' }, el('table', { class: 'matrix' },
         el('thead', {}, el('tr', {}, el('td'), parts.map((part) => el('th', { scope: 'col', title: part.name }, labelOf(part))))),
@@ -128,6 +136,7 @@ export function statsView(app) {
             return el('td', { class: `lit-${value ? Math.ceil((value / most) * 4) : 0}`, title: `${app.mood(id).label}, ${part.name}: ${count(value, 'day')}` }, value || '');
           })))))),
       el('p', { class: 'hint' }, `Number of days with each mood${stats.moods.length > TOP_MOODS ? `, for your top ${TOP_MOODS}` : ''}.`));
+    return own;
   }
 
   function pairPanel(stats) {
@@ -268,7 +277,7 @@ export function statsView(app) {
     const days = journal.listDays();
     const now = today();
     const data = JSON.stringify([now, journal.moods, journal.isLoaded, days]);
-    const state = data + JSON.stringify([period, date, picked, matrixKind, showsAllMoods]);
+    const state = data + JSON.stringify([period, date, picked, showsAllMoods]);
     if (state === shown) return;
     shown = state;
     if (grouped !== data) {
@@ -286,7 +295,7 @@ export function statsView(app) {
       body.replaceChildren(el('p', { class: 'empty' }, journal.isLoaded ? 'Your statistics will appear here once you have written an entry.' : 'Your statistics will appear here once you\'re connected to Google.'));
       return;
     }
-    body.replaceChildren(...[mixPanel(stats), figures(stats, streaks(dates, now)), daysPanel(stats), moodPanel(stats), matrixPanel(stats), wordsPanel(stats), pairPanel(stats), topicPanel(stats)].filter(Boolean));
+    body.replaceChildren(...[recapsLink(app, days), mixPanel(stats), figures(stats, streaks(dates, now)), daysPanel(stats), moodPanel(stats), moodLinePanel(app, stats, dates, period), matrixPanel(stats), wordsPanel(stats), pairPanel(stats), topicPanel(stats)].filter(Boolean));
   }
 
   update();

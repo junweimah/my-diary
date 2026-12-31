@@ -25,9 +25,11 @@ export function dayView(app, route, { onMove, onGone } = {}) {
       canSwitch && el('button', { type: 'button', class: 'link', onclick() { showsOriginal = !showsOriginal; build(); } }, isOriginal ? 'Show as a list' : 'Show original text'));
   }
 
-  const openDay = (other) => other && (onMove ? onMove(other) : app.go({ view: 'day', date: other.date, entryId: other.entryId }, { replace: true }));
+  const openDay = (other) => other && (onMove ? onMove(other) : app.go({ view: 'day', date: other.date, entryId: other.entryId, random: route.random }, { replace: true }));
   const olderButton = iconButton('back', 'Older entry', () => openDay(older));
   const newerButton = iconButton('next', 'Newer entry', () => openDay(newer));
+  // Only when the day was opened at random.
+  const randomButton = route.random && iconButton('random', 'Another random day', () => app.openRandomDay(day), { class: 'icon-button random' });
   const onKey = (event) => {
     if (document.querySelector('dialog') || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, select, textarea')) return;
     if (event.key === 'ArrowLeft') openDay(older);
@@ -81,7 +83,7 @@ export function dayView(app, route, { onMove, onGone } = {}) {
     exists,
     el: el('div', { class: 'page editing' },
       el('header', { class: 'editor-head' },
-        !onMove && iconButton('close', 'Close', app.back), status, olderButton, newerButton,
+        !onMove && iconButton('close', 'Close', app.back), status, randomButton, olderButton, newerButton,
         el('button', { type: 'button', class: 'save', onclick: () => app.go({ view: 'editor', date: day.date, entryId: day.entryId }) }, 'Edit')),
       !onMove && connection.el, body),
     update() {

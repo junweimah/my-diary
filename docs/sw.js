@@ -2,10 +2,10 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}b58c5dfa6a5e`;
+const CACHE = `${PREFIX}9351c37e823a`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
-  "css/app.css": "7962c2fdc0f4ce77c41f2285afc9eeddc7946034c7f760bbabf12c5d15215495",
+  "css/app.css": "7c1c835832a7edfee115a134825b05c30a37d34d52eb8afbe65400e3f3df7e42",
   "fonts/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
   "fonts/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
   "fonts/lora-latin-ext.woff2": "69106bfe3e8d32ceed93948e122c005df7777ba7140cef5a15405262959f39df",
@@ -32,28 +32,33 @@ const FILES = {
   "js/import-zip.js": "16a62fdf27d0702702d0e94bc6c10f5919e26c84954bac47df469a700306996f",
   "js/journal.js": "d410a656d56ddeab462b941a430c1a283e1b07d5f8ffcb5411c727a50c3b20bf",
   "js/local-db.js": "44e8c06f19b290f4ccccb89876296df42cfcafd466204d5b85638300f3ce1928",
-  "js/main.js": "5a05d698052558b32a13921e4718d94653aef3a4bdb97357a91c52da56befa81",
+  "js/main.js": "1df5a93531048f041e400b9ccef220cc570c23b20c3ca76eba3c4ab1bf05d3e5",
+  "js/mood-line.js": "510d65687d5e3bbb7b808331e2c9ba36ab1b4d75e5632ba3ec2808f53660f476",
   "js/moods.js": "3ae6c3d814803acd42a5f5775433784b671346cac77cb8e78b223b5063cee22b",
   "js/photos.js": "5911fede4ddc210492ab163b32c43d618a2486619bd748ece77a5c0c97b843cb",
+  "js/random-day.js": "1a1a6c13639b06a0bd0818a060004bb53574365c45133e24bc2959ea83d377d8",
+  "js/recap.js": "5659b5cfc2e47af58bc37b713410e3dfb64961ae0e691b606b7080f91c2df88f",
   "js/search.js": "fc339cc362eefe8d0a8fc2b3465faee4b892c56a5c4fcfe869beda67c1ff525e",
-  "js/shell.js": "50fda853a0820af56503f685398e7aad56c8395a53df0ee1199dd736b2d73c51",
+  "js/shell.js": "d831b54ca790c699148f1a7b61969edfec43ba8de9330b553717010a10590612",
   "js/stats.js": "66c9ba153cf3b751ba88507b39c74ad5c4055dc865102a39ad19f08832ac520b",
   "js/theme.js": "ad44af181fb182939650cd2b9835eecdb90b5525c5e97e213dc5897bdd4022d3",
-  "js/ui.js": "5b1350082e1f771ff93ca2dd2c051f3b16ae72ec4b2e72f2c9c7a0e77ac93b57",
+  "js/ui.js": "d002ab90b86fdb21f225215b7cf99cd1f89fcffeb064c8f03987bb11aa24d65b",
   "js/unused-photos.js": "cc343a4f903d860cf8239d8ba6c24636722558fc5dc3c5d3e0a848c512f18d15",
   "js/vault.js": "fcaed1f924d69130758bff7d9b887f13d4026605a9fc48cfad78690fc39508dd",
   "js/view-calendar.js": "6f1b971600659b6e5e1f5efcef78130c63f1098289296c6cd685a23d275ef28a",
-  "js/view-day.js": "c525cf8502c3694578ce8f47af93b4483715d1059b964b1c9e19a455b4289d38",
+  "js/view-day.js": "ce88b565761fdf5fa1fb7ec74cbbf316759d7f64613bd952a80e62ccef0ff934",
   "js/view-editor.js": "a3ef8f1a4af0a9de01f2a1f9a6c2cfaa9637d55d5e173e136991b2ba6ad1cb0c",
   "js/view-gallery.js": "747082332acdacd77cc03c27c9ac96fef1ffd05e7032e1d4cf5f9ebb67f4e4dc",
-  "js/view-home.js": "8d47fede61fead034d0837f6071a7b6355154bb259ece4b291d24157daca692e",
+  "js/view-home.js": "31a77ee0d84d5a86e48ebabb1942aae14ac16575b1a53acb3bdc8463932749d9",
   "js/view-import-steps.js": "c58185bd025bfdabe8002be88410f25f1cc00db2857027446202183981cd0374",
   "js/view-import.js": "62f211a0eeacdf01f76b630360eb0f0b53a020204f0462199b3e67afce841b50",
   "js/view-lock.js": "167defc51b8bcd3be49f6ef321f8118cf8e9edceb9df8f9451abe8c78531af53",
+  "js/view-mood-line.js": "779d75c82ce62c2c3f99bf6eef93136d9c142edf95dba999c3fa10056e0b6275",
   "js/view-photo.js": "2e6b0f3edc20bf9a91e5d86f44d340e7cf4deb25925cfdafcec2e554473cf7f5",
+  "js/view-recap.js": "938d6ab9d4e20e44799fa973146de7e75732851df4af6185dcdd6de58cafd220",
   "js/view-review.js": "c11ebafcbe513a08441e5abd034aef670bb878aae4a45c46f97064f665f8e15a",
   "js/view-settings.js": "fb2e049c157c5b93e6fa4a0cdd8af59150631cd5edacbc42a0397b0bbfed14f6",
-  "js/view-stats.js": "ab2f44f74c4d3a5a3f3157fbc4d43aeebf6ef68ac12360c2e7b1d9447fbb719a",
+  "js/view-stats.js": "a6a982dcc05232bfb82cb06d2786ffe95473c1908f975e1105d36261f19fe783",
   "js/view-unused-photos.js": "fbf544dd8e49a3253e7ba74bcea7fedf170b13fc838c84ba6eecdf17139c057a"
 };
 
