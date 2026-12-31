@@ -37,6 +37,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  if (request.mode === 'navigate' && /\/demo(\.html)?$/.test(url.pathname)) return; // the demo is a page of its own
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(request.mode === 'navigate' ? 'index.html' : request, { ignoreSearch: true });

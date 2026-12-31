@@ -156,7 +156,7 @@ export function settingsView(app) {
         el('section', {}, el('h2', {}, 'Your diary'), el('div', { class: 'rows' },
           exporting.el,
           fold('Open in Google Drive', 'Your diary Sheet and photo folder', links, noLinks),
-          fold('Old diary', 'Import it and review the entries',
+          !app.isDemo && fold('Old diary', 'Import it and review the entries',
             el('p', { class: 'hint' }, 'Bring in the backups from your old diary and gratitude apps. Use a PC for this.'),
             el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'import' }) }, 'Import old diary'),
             el('button', { type: 'button', class: 'quiet', onclick: () => app.go({ view: 'review' }) }, 'Review imported entries')))),

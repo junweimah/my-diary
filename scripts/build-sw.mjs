@@ -6,11 +6,13 @@ import { extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const docs = new URL('../docs/', import.meta.url);
+// The demo is only opened online, so it isn't copied to anyone's device.
+const isDemo = (path) => /^(demo\.html|(js|css)\/demo[/.])/.test(path);
 const TEXT = ['.html', '.css', '.js', '.svg', '.webmanifest'];
 
 export function buildServiceWorker() {
   const files = readdirSync(docs, { recursive: true }).map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => [...TEXT, '.png', '.woff2'].includes(extname(path)) && path !== 'sw.js').sort();
+    .filter((path) => [...TEXT, '.png', '.woff2'].includes(extname(path)) && path !== 'sw.js' && !isDemo(path)).sort();
   const hash = (content) => createHash('sha256').update(content).digest('hex');
   const list = Object.fromEntries(files.map((path) => {
     const content = readFileSync(new URL(path, docs));

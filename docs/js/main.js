@@ -40,6 +40,9 @@ const AUTH_MESSAGES = {
 // "mood_basic_002" from the old app reads as "Old mood 002" until it is given a meaning.
 const oldMoodName = (id) => (id.startsWith('mood_') ? `Old mood ${id.slice(5).replace(/^basic_/, '').replaceAll('_', ' ')}` : id);
 
+// Set by js/demo/start.js on the demo page (demo.html) only. The real app never has it.
+const demo = window.mydiaryDemo ?? null;
+
 const root = document.getElementById('app');
 const photoUrls = new Map();
 let auth = null;
@@ -61,7 +64,7 @@ const authNow = {
 };
 const hasToken = () => Boolean(auth?.hasToken());
 
-const vault = createVault({ db: await openDb() });
+const vault = createVault({ db: demo?.db ?? await openDb() });
 const api = createApi({ auth: authNow });
 // Refreshes the frame and whatever screen is open.
 function onChange() {
@@ -119,7 +122,7 @@ function prepareGoogle() {
 }
 
 const app = {
-  vault, journal, authMessage: '', email: '', places: null, backup: null,
+  isDemo: Boolean(demo), vault, journal, authMessage: '', email: '', places: null, backup: null,
   importer, review: createReview({ journal }), listPhotoIds: cloud.listPhotoIds,
   unusedPhotos: createUnusedPhotos({ journal, cloud, vault }),
 
@@ -231,14 +234,15 @@ const app = {
   },
   async finishSetup(pin, account) {
     await vault.setUp(pin, account);
-    navigator.storage?.persist?.(); // asks the browser not to clear drafts to free space
+    if (!demo) navigator.storage?.persist?.(); // asks the browser not to clear drafts to free space
     await enter();
   },
   // Reloading is the surest way to clear the diary, key and token from memory.
   // During an import or export the PIN screen goes on top instead, so it can finish.
   async lock({ isForced = false } = {}) {
     unlocked = false;
-    if (isBusy() && !isForced) {
+    // Reloading would empty the demo, so there the PIN screen always goes on top.
+    if ((demo || isBusy()) && !isForced) {
       document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
       isCovered = true;
       return show(await lockView(app));
@@ -263,7 +267,7 @@ const isBusy = () => importer.isRunning || app.exporter.isRunning;
 
 async function enter() {
   // Only one tab may use the diary at a time. The newest wins and older ones lock.
-  navigator.locks?.request('mydiary-open', { steal: true }, () => new Promise(() => {})).catch(() => app.lock({ isForced: true }));
+  if (!demo) navigator.locks?.request('mydiary-open', { steal: true }, () => new Promise(() => {})).catch(() => app.lock({ isForced: true }));
   await journal.start();
   app.email = (await vault.loadProfile()).email;
   app.places = await vault.loadPlaces();
@@ -289,8 +293,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     hiddenAt = Date.now();
     journal.flush();
-    lockTimer = setTimeout(() => app.lock(), LOCK_AFTER_MS);
-  } else if (Date.now() - hiddenAt >= LOCK_AFTER_MS) {
+    if (!demo) lockTimer = setTimeout(() => app.lock(), LOCK_AFTER_MS);
+  } else if (!demo && Date.now() - hiddenAt >= LOCK_AFTER_MS) {
     app.lock();
   } else if (hasToken() && Date.now() - lastSync > REFRESH_AFTER_MS) {
     app.sync();
@@ -311,9 +315,10 @@ if (window.top !== window.self) {
   document.body.replaceChildren('Open this app in its own tab.');
 } else {
   prepareGoogle().catch(() => {}); // loaded early so the last PIN digit can open Google's window at once
-  show(await vault.isSetUp() ? await lockView(app) : setupView(app));
+  if (demo) await demo.start(app);
+  else show(await vault.isSetUp() ? await lockView(app) : setupView(app));
   const isLocal = location.hostname === 'localhost';
-  if ('serviceWorker' in navigator && (!isLocal || location.search.includes('sw'))) {
+  if (!demo && 'serviceWorker' in navigator && (!isLocal || location.search.includes('sw'))) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 }

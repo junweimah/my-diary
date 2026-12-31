@@ -1,5 +1,6 @@
 // Small local web server for testing: npm start, then open http://localhost:5178
-// It uses a pretend Google (test/fake-google.mjs), so nothing real is touched.
+// It uses a pretend Google (docs/js/demo/fake-google.js), so nothing real is touched.
+// The demo is at http://localhost:5178/demo
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -15,7 +16,7 @@ const types = {
 
 createServer(async (req, res) => {
   try {
-    const pathname = new URL(req.url, 'http://localhost').pathname.replace(/^\/docs\//, '/'); // test tools import app files by their repo path
+    const pathname = new URL(req.url, 'http://localhost').pathname.replace(/^\/docs\//, '/').replace(/^\/demo$/, '/demo.html'); // test tools import app files by their repo path
     const isFake = pathname.startsWith('/__fake/');
     const folder = isFake ? testRoot : root;
     const file = resolve(folder, `.${decodeURIComponent(pathname.replace('/__fake', ''))}${pathname.endsWith('/') ? 'index.html' : ''}`);

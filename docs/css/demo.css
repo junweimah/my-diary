@@ -1,0 +1,15 @@
+/* The small "Demo" button on the demo page. The app itself doesn't use this file. */
+.demo-badge {
+  position: fixed; left: 1.25rem; bottom: calc(var(--bar-height) + 1rem + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; min-height: 2.5rem; padding: 0.25rem 1rem;
+  border: 1px solid var(--line); border-radius: 1.25rem; background: var(--raised); color: var(--text); font-size: 0.875rem; box-shadow: 0 0.25rem 1rem rgb(31 33 31 / 0.2);
+}
+.demo-badge .pin-hint { display: none; }
+/* On the PIN screen it gives the PIN away. */
+body:has(.locked) .demo-badge { left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); translate: -50%; }
+body:has(.locked) .demo-badge .pin-hint { display: inline; }
+body:has(.locked) .demo-badge .name { display: none; }
+@media (max-width: 63.99rem) {
+  .shell:has(nav.is-tucked) ~ .demo-badge, body:has(nav.is-tucked) .demo-badge { bottom: max(1rem, env(safe-area-inset-bottom)); }
+  body:has(.write-page) .demo-badge { display: none; } /* room for the keyboard and the writing tools */
+}
+@media (min-width: 64rem) { .demo-badge { left: 1rem; bottom: 1.25rem; } }

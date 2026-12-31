@@ -32,6 +32,14 @@ A private diary and gratitude web app for one person. It is a static website wit
 - **Monthly recaps** sums up a month: how it felt, the days that stood out, what happened, photos and gratitudes. In the first week of a month, a card in Entries opens the recap of the month before. Every earlier month is under **Stats**, then **Monthly recaps**. Recaps are made on your device, without AI, and follow any change you make to an entry.
 - **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. **Text size** makes everything smaller or larger. Both are remembered separately on each device.
 
+## Showing it to someone else
+
+The page `demo`, next to the app (`https://USERNAME.github.io/my-diary/demo`), is the same app with a made-up diary: two years in the life of an invented person, with drawings for photos. There is no sign-in and no PIN. People can write, change and delete as they like. Nothing is sent anywhere, and reloading the page starts again.
+
+- The demo keeps everything in memory, so it doesn't touch your own diary, even in the same browser.
+- Send people the demo link, not the link to the app. Your Google project may only let you sign in.
+- On a device that already has the app, the first visit after an update can still show the app. Open the demo link again.
+
 ## Keeping your own copy
 
 **Settings**, then **Export** and **Export with photos**, puts the whole diary in one zip: `diary.json` with everything, `diary.csv` and `gratitude.csv` for Excel or Google Sheets, and the photos by year. **Export text only** is quicker and much smaller.
@@ -79,6 +87,7 @@ In Google Drive, in a folder called **My Diary App**: a Sheet called **My Diary*
 There is nothing to install. You only need [Node.js](https://nodejs.org).
 
 - `npm start` runs the app at http://localhost:5178 with a pretend Google, so nothing real is touched. After signing in, run `fake.seed()` in the browser console and reload to get six years of made-up entries.
+- The demo is at http://localhost:5178/demo. Its diary is in `docs/js/demo/story.js`.
 - `npm test` runs the tests.
 - `npm run build:sw` updates `docs/sw.js`. Run it after changing anything in `docs/`.
 - `docs/` is the website, and the only folder GitHub Pages publishes. `private/` is never committed.

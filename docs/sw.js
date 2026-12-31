@@ -2,7 +2,7 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}9351c37e823a`;
+const CACHE = `${PREFIX}d31fec9b7c2f`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
   "css/app.css": "7c1c835832a7edfee115a134825b05c30a37d34d52eb8afbe65400e3f3df7e42",
@@ -32,7 +32,7 @@ const FILES = {
   "js/import-zip.js": "16a62fdf27d0702702d0e94bc6c10f5919e26c84954bac47df469a700306996f",
   "js/journal.js": "d410a656d56ddeab462b941a430c1a283e1b07d5f8ffcb5411c727a50c3b20bf",
   "js/local-db.js": "44e8c06f19b290f4ccccb89876296df42cfcafd466204d5b85638300f3ce1928",
-  "js/main.js": "1df5a93531048f041e400b9ccef220cc570c23b20c3ca76eba3c4ab1bf05d3e5",
+  "js/main.js": "9fd19c9bbc45f6423ef27377419ae56aac53c174e208186f355637a3cbef5501",
   "js/mood-line.js": "510d65687d5e3bbb7b808331e2c9ba36ab1b4d75e5632ba3ec2808f53660f476",
   "js/moods.js": "3ae6c3d814803acd42a5f5775433784b671346cac77cb8e78b223b5063cee22b",
   "js/photos.js": "5911fede4ddc210492ab163b32c43d618a2486619bd748ece77a5c0c97b843cb",
@@ -57,7 +57,7 @@ const FILES = {
   "js/view-photo.js": "2e6b0f3edc20bf9a91e5d86f44d340e7cf4deb25925cfdafcec2e554473cf7f5",
   "js/view-recap.js": "938d6ab9d4e20e44799fa973146de7e75732851df4af6185dcdd6de58cafd220",
   "js/view-review.js": "c11ebafcbe513a08441e5abd034aef670bb878aae4a45c46f97064f665f8e15a",
-  "js/view-settings.js": "fb2e049c157c5b93e6fa4a0cdd8af59150631cd5edacbc42a0397b0bbfed14f6",
+  "js/view-settings.js": "447c0bd1bd4bbce67c2c4884aa23681f1118fe057d70224d0345428a6c8210f7",
   "js/view-stats.js": "a6a982dcc05232bfb82cb06d2786ffe95473c1908f975e1105d36261f19fe783",
   "js/view-unused-photos.js": "fbf544dd8e49a3253e7ba74bcea7fedf170b13fc838c84ba6eecdf17139c057a"
 };
@@ -94,6 +94,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  if (request.mode === 'navigate' && /\/demo(\.html)?$/.test(url.pathname)) return; // the demo is a page of its own
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(request.mode === 'navigate' ? 'index.html' : request, { ignoreSearch: true });
