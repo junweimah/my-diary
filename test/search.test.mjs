@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addMonths, excerpt, isFiltering, markWords, matches, monthGrid, onThisDay, photosByMonth } from '../docs/js/search.js';
 
 const NONE = { text: '', mood: '', year: '', photos: false };
-const day = (changes) => ({ date: '2026-12-13', title: '', content: '', moods: [], photos: [], items: [], ...changes });
+const day = (changes) => ({ date: '2026-12-13', title: '', content: '', moods: [], photos: [], firsts: [], starred: false, items: [], ...changes });
 
 test('search looks in title, text and gratitudes, ignoring capitals', () => {
   const entry = day({ title: 'Beach Day', content: '今天很好', items: ['good noodles'] });

@@ -1,9 +1,11 @@
 // Reading one day: diary, photos and gratitudes together.
 import { longDate, shortDate } from './dates.js';
-import { connectionLine, el, iconButton, photoImage, statusText } from './ui.js';
+import { highlightsOf } from './highlights.js';
+import { connectionLine, el, firstLine, iconButton, photoImage, starButton, statusText } from './ui.js';
 import { viewPhotos } from './view-photo.js';
 
 // `onMove` and `onGone` are given when it is shown beside the list instead of on its own.
+// `route.among` keeps the arrows and the random button to highlights of that kind.
 export function dayView(app, route, { onMove, onGone } = {}) {
   const { journal } = app;
   const connection = connectionLine(app);
@@ -25,11 +27,12 @@ export function dayView(app, route, { onMove, onGone } = {}) {
       canSwitch && el('button', { type: 'button', class: 'link', onclick() { showsOriginal = !showsOriginal; build(); } }, isOriginal ? 'Show as a list' : 'Show original text'));
   }
 
-  const openDay = (other) => other && (onMove ? onMove(other) : app.go({ view: 'day', date: other.date, entryId: other.entryId, random: route.random }, { replace: true }));
+  const openDay = (other) => other && (onMove ? onMove(other) : app.go({ view: 'day', date: other.date, entryId: other.entryId, random: route.random, among: route.among }, { replace: true }));
   const olderButton = iconButton('back', 'Older entry', () => openDay(older));
   const newerButton = iconButton('next', 'Newer entry', () => openDay(newer));
   // Only when the day was opened at random.
-  const randomButton = route.random && iconButton('random', 'Another random day', () => app.openRandomDay(day), { class: 'icon-button random' });
+  const randomButton = route.random && iconButton('random', 'Another random day', () => app.openRandomDay({ current: day, among: route.among }), { class: 'icon-button random' });
+  const star = starButton(() => journal.mark(day, { starred: !day.starred }));
   const onKey = (event) => {
     if (document.querySelector('dialog') || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input, select, textarea')) return;
     if (event.key === 'ArrowLeft') openDay(older);
@@ -42,7 +45,8 @@ export function dayView(app, route, { onMove, onGone } = {}) {
       el('header', {},
         el('p', { class: 'reading-date' }, longDate(day.date)),
         day.title && el('h1', {}, day.title),
-        moods.length > 0 && el('ul', { class: 'reading-moods', 'aria-label': 'Moods' }, moods.map((mood) => el('li', {}, mood.emoji && el('span', { class: 'emoji' }, mood.emoji), mood.label)))),
+        moods.length > 0 && el('ul', { class: 'reading-moods', 'aria-label': 'Moods' }, moods.map((mood) => el('li', {}, mood.emoji && el('span', { class: 'emoji' }, mood.emoji), mood.label))),
+        day.firsts.length > 0 && el('div', { class: 'first-lines' }, day.firsts.map((text) => firstLine(text)))),
       day.content.trim() && el('p', { class: 'text' }, day.content),
       day.photos.length > 0 && el('div', { class: `reading-photos${day.photos.length === 1 ? ' single' : ''}` },
         day.photos.map((photo, i) => el('button', { type: 'button', class: 'photo', 'aria-label': `Open photo ${i + 1}`, onclick: () => viewPhotos(app, day.photos, i) },
@@ -59,15 +63,19 @@ export function dayView(app, route, { onMove, onGone } = {}) {
     if (index < 0) index = days.findIndex((item) => item.date === route.date);
     if (index < 0) return false;
     day = days[index];
-    older = days[index + 1] ?? null;
-    newer = days[index - 1] ?? null;
+    const choice = route.among ? new Set(highlightsOf(days, route.among)) : null;
+    const isChoice = (other) => !choice || choice.has(other);
+    older = days.slice(index + 1).find(isChoice) ?? null;
+    newer = days.slice(0, index).findLast(isChoice) ?? null;
     for (const [button, other, name] of [[olderButton, older, 'Older'], [newerButton, newer, 'Newer']]) {
       button.disabled = !other;
       button.title = other ? `${name}: ${shortDate(other.date)}` : `No ${name.toLowerCase()} entry`;
     }
     status.textContent = day.status === 'saved' ? '' : statusText(day.status);
     status.className = `status ${day.status}`;
-    const { status: ignored, ...content } = day;
+    star.update(day.starred);
+    star.el.disabled = day.status === 'conflict';
+    const { status: ignored, starred, entryId, ...content } = day; // none of these show in the text
     const state = JSON.stringify([content, journal.moods]);
     if (state !== shown) {
       shown = state;
@@ -83,7 +91,7 @@ export function dayView(app, route, { onMove, onGone } = {}) {
     exists,
     el: el('div', { class: 'page editing' },
       el('header', { class: 'editor-head' },
-        !onMove && iconButton('close', 'Close', app.back), status, randomButton, olderButton, newerButton,
+        !onMove && iconButton('close', 'Close', app.back), status, randomButton, star.el, olderButton, newerButton,
         el('button', { type: 'button', class: 'save', onclick: () => app.go({ view: 'editor', date: day.date, entryId: day.entryId }) }, 'Edit')),
       !onMove && connection.el, body),
     update() {

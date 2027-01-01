@@ -86,7 +86,7 @@ const firstLine = (text) => {
   const line = text.trim().split('\n')[0];
   return line.length > LINE ? `${line.slice(0, LINE).replace(/\s+\S*$/, '')}…` : line;
 };
-export const headline = (day) => day.title.trim() || firstLine(day.content) || (day.photos.length ? 'Photos' : firstLine(day.items.join(' · '))) || 'No text';
+export const headline = (day) => day.title.trim() || firstLine(day.content) || (day.photos.length ? 'Photos' : firstLine(day.items.join(' · '))) || day.firsts[0] || 'No text';
 
 export function recapOf(days, month, { today, nameOf }) {
   const own = days.filter((day) => day.date.startsWith(month)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -107,6 +107,8 @@ export function recapOf(days, month, { today, nameOf }) {
     month, isOpen, stats, hasEntries: entries.length > 0,
     lead: sentences(stats, dates, nameOf, longest(stretches(dates, ['good'])), longest(hardRuns)),
     groups: stats.groups.filter((group) => group.count),
+    firsts: own.flatMap((day) => day.firsts.map((text) => ({ day, text }))),
+    favourites: own.filter((day) => day.starred),
     standOuts: standOuts(entries, hardRuns),
     weeks: partsOf('month', rangeOf('month', first(month))).map((part) => ({ ...part, days: own.filter((day) => day.date >= part.from && day.date <= part.to) })).filter((week) => week.days.length),
     photos: picked.map((day) => ({ day, photo: day.photos[0] })),

@@ -5,7 +5,7 @@ import { groupLines, moodRows, monthSentence, peakSentence, ticksFor, weekSenten
 import { pickRandomDay } from '../docs/js/random-day.js';
 import { partsOf, rangeOf } from '../docs/js/stats.js';
 
-const day = (date, more = {}) => ({ date, entryId: `e-${date}`, status: 'saved', title: `Title ${date}`, content: 'some words here', moods: [], photos: [], items: [], ...more });
+const day = (date, more = {}) => ({ date, entryId: `e-${date}`, status: 'saved', title: `Title ${date}`, content: 'some words here', moods: [], photos: [], firsts: [], starred: false, items: [], ...more });
 const nameOf = (id) => id[0].toUpperCase() + id.slice(1);
 const newestFirst = (days) => days.toSorted((a, b) => (a.date < b.date ? 1 : -1));
 const recap = (days, month = '2026-03', today = '2026-05-10') => recapOf(newestFirst(days), month, { today, nameOf });

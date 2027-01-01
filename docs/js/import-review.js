@@ -84,6 +84,7 @@ export function createReview({ journal, now = () => new Date() }) {
       const after = {
         title, content, date: other.date, mood_id: [...new Set([...parseMoods(first.mood_id), ...parseMoods(second.mood_id)])].join(','),
         photo_ids: JSON.stringify([...parse(first.photo_ids), ...parse(second.photo_ids)]),
+        starred: first.starred || second.starred || '', first_times: JSON.stringify([...parse(first.first_times), ...parse(second.first_times)]),
         note: { merged: [...(parseNote(kept).merged ?? []), { id: gone.id, date: gone.date, title: gone.title, ...goneNote }] },
       };
       await commit('Merged', [

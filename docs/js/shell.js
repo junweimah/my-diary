@@ -2,8 +2,8 @@
 import { today } from './dates.js';
 import { connectionLine, el, icon } from './ui.js';
 
-const TABS = [['home', 'entries', 'Entries'], ['calendar', 'calendar', 'Calendar'], ['stats', 'stats', 'Stats']];
-const PARENT = { import: 'settings', review: 'settings', recap: 'stats', recaps: 'stats' };
+const TABS = [['home', 'entries', 'Entries'], ['calendar', 'calendar', 'Calendar'], ['highlights', 'star', 'Highlights'], ['stats', 'stats', 'Stats']];
+const PARENT = { import: 'settings', review: 'settings', recap: 'stats', recaps: 'stats', finder: 'highlights' };
 const DONE_MS = 3000; // how long the green banner stays
 const SYNC_MS = 900; // a quick sync still shows long enough to read
 

@@ -11,11 +11,17 @@ A private diary and gratitude web app for one person. It is a static website wit
 - If yesterday is empty, a line at the top of the list lets you write it. It goes away once you have.
 - Search looks in titles, text and gratitudes. On a phone it opens from the button at the top. You can also filter by mood, year, or entries with photos.
 - The crossed arrows at the top of Entries open a **random day** from any year. Tap them again for another one. **Close** takes you back to where you were in the list. Every day comes up once before any repeats.
+- The **star** at the top of a day makes it a favourite. Tap it again to take it back.
+- **First time** keeps something you did for the first time in your life, on a line of its own. It is in the bar when you write, or beside the text on a PC. A day can have several.
+- **Highlights** lists both, newest first, with each day's entry under its first time. Switch between **All**, **First times** and **Favourites**. The crossed arrows there open a random one.
+- **Look through old entries**, under the list, finds first times you wrote about before. It looks for words like "first time", or words of your own, and you choose **Add** or **Skip** for each one. It works on your device, without AI. What you skipped is remembered on that device.
 - **On this day** shows what you wrote on the same date in past years, with a photo. Swipe for more years.
 - **Calendar** shows up to two moods for each day (+1 means one more), and a camera mark if there are photos. Days with a dashed outline are empty. Tap one to write it.
   - The colour behind a day is its mood: green for good, blue for calm, pale oat for neutral, purple for low, red for hard. A day with moods from two groups fades from one colour to the other. The key under the calendar lists which mood is in which group.
   - **Year** shows every day of a year as a small square in its mood colour. Tap a month to open it. **Photos** lists the photos by month.
-- Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos** and **Grateful** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
+  - **Moments** shows your favourites and first times as one line through the years. Favourites have a big photo. Tap a day to read it.
+  - A star in the corner of a day is a favourite, and **1st** is a first time. In **Year**, **Only highlights** fades every other day.
+- Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos**, **Grateful** and **First time** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
 - Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - A banner at the top says **Syncing with Google**. It turns green when Google has everything, then goes away. If something is wrong, a line under the title says so, with a button to try again.
@@ -29,7 +35,7 @@ A private diary and gratitude web app for one person. It is a static website wit
 - Tap a photo in an entry to see it on the whole screen. Swipe or use the arrows for the next one, and tap the photo to hide the buttons.
 - **Stats** opens with a bar of your days in each mood colour. It counts your moods, words, gratitudes, photos and streaks for a week, month, year or all time. Pick a mood to see when you had it. All of it is worked out on your device.
   - **Your moods, day by day** draws a line through your week or month. It follows the first mood you picked each day, smaller dots are the other moods of that day, and weekends are shaded. For a year or longer it counts the days in each mood colour instead.
-- **Monthly recaps** sums up a month: how it felt, the days that stood out, what happened, photos and gratitudes. In the first week of a month, a card in Entries opens the recap of the month before. Every earlier month is under **Stats**, then **Monthly recaps**. Recaps are made on your device, without AI, and follow any change you make to an entry.
+- **Monthly recaps** sums up a month: how it felt, first times, favourite days, the days that stood out, what happened, photos and gratitudes. In the first week of a month, a card in Entries opens the recap of the month before. Every earlier month is under **Stats**, then **Monthly recaps**. Recaps are made on your device, without AI, and follow any change you make to an entry.
 - **Settings** is the cog at the top right, or in the side menu on a PC. **Theme** there switches between dark, light and the same as your device. **Text size** makes everything smaller or larger. Both are remembered separately on each device.
 
 ## Showing it to someone else
@@ -80,7 +86,7 @@ Good to know:
 
 ## Where your diary is
 
-In Google Drive, in a folder called **My Diary App**: a Sheet called **My Diary**, and a **Photos** folder sorted by year and month. You can read the Sheet at any time, even without this app. Avoid renaming its tabs or column headings, because the app looks for them.
+In Google Drive, in a folder called **My Diary App**: a Sheet called **My Diary**, and a **Photos** folder sorted by year and month. Stars and first times are in the last two columns of its **Entries** tab. You can read the Sheet at any time, even without this app. Avoid renaming its tabs or column headings, because the app looks for them.
 
 ## For developers
 

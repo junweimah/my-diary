@@ -73,6 +73,27 @@ export const STORY = [
 ];
 
 // Days that belong to a date in the calendar. The first text is for the earlier year.
+// Days from the story with a star, first times or both, by title.
+export const MARKS = {
+  'Ferry day': { firsts: ['Jumped into the sea in my clothes'] },
+  'Nothing to report, happily': { starred: true },
+  'They said yes': { starred: true },
+  'Biscuit': { starred: true, firsts: ['Adopted a cat'] },
+  'My first wall': { starred: true, firsts: ['Saw my own work on a museum wall'] },
+  'Clay': { firsts: ['Tried pottery'] },
+  'First piece out of the kiln': { firsts: ['Ate from a bowl I made'] },
+  'Window seat': { firsts: ['Flew to Japan'] },
+  'A thousand gates': { starred: true },
+  'Five kilometres': { firsts: ['Ran five kilometres without stopping'] },
+  'Home, with a cone': { starred: true },
+  'Priya and Tom': { starred: true, firsts: ['Gave a speech at a wedding'] },
+  'Ten': { firsts: ['Ran ten kilometres'] },
+  'Opening night': { starred: true },
+  'Moving day': { firsts: ['Moved in with someone'] },
+  'Sold out': { starred: true, firsts: ['Sold something I made'] },
+  'Back to the island': { starred: true },
+};
+
 export const DATES = {
   '01-01': [
     ['calm', 'New year, quiet start', 'Everyone is asleep and the streets are empty. I went for a long walk and said good morning to a street sweeper and two dogs.\n\nNo big promises this year. Sleep more. Write this.', ['park', 'coffee'], ['an empty city', 'a clean page']],

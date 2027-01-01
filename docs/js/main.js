@@ -15,6 +15,9 @@ import { importView } from './view-import.js';
 import { reviewView } from './view-review.js';
 import { statsView } from './view-stats.js';
 import { recapView, recapsView } from './view-recap.js';
+import { highlightsView } from './view-highlights.js';
+import { finderView } from './view-finder.js';
+import { highlightsOf } from './highlights.js';
 import { pickRandomDay } from './random-day.js';
 import { createShell } from './shell.js';
 import { createExporter } from './export.js';
@@ -52,7 +55,7 @@ let isCovered = false; // the PIN screen is up while an import or export carries
 let hiddenAt = 0;
 let lockTimer;
 let lastSync = 0;
-const scrolls = {}; // where the entry list, the calendar, the stats and the recaps were left
+const scrolls = {}; // where the entry list, the calendar, the highlights, the stats and the recaps were left
 
 // Google's script may not have loaded yet, for example when offline.
 const authNow = {
@@ -99,6 +102,8 @@ function render(route) {
     if (!next.exists) return history.back(); // deleted since, so skip past it
   } else if (route.view === 'editor') show(editorView(app, route), route);
   else if (route.view === 'calendar') show(Object.assign(calendarView(app), { name: 'calendar' }), route);
+  else if (route.view === 'highlights') show(Object.assign(highlightsView(app), { name: 'highlights' }), route);
+  else if (route.view === 'finder') show(finderView(app), route);
   else if (route.view === 'stats') show(Object.assign(statsView(app), { name: 'stats' }), route);
   else if (route.view === 'recaps') show(Object.assign(recapsView(app), { name: 'recaps' }), route);
   else if (route.view === 'recap') show(Object.assign(recapView(app, route), { name: `recap ${route.month}` }), route);
@@ -143,15 +148,17 @@ const app = {
   },
   back: () => history.back(),
   // Finished days open for reading. Anything unfinished opens where you left off.
-  openDay(day) {
+  // `among` keeps the arrows there to highlights of one kind.
+  openDay(day, { among } = {}) {
     const isUnfinished = ['draft', 'problem', 'conflict'].includes(day.status);
-    app.go({ view: isUnfinished ? 'editor' : 'day', date: day.date, entryId: day.entryId });
+    app.go({ view: isUnfinished ? 'editor' : 'day', date: day.date, entryId: day.entryId, among });
   },
 
   // From a random day the next one takes its place, so closing always leads back to where you started.
-  openRandomDay(current = null) {
-    const day = pickRandomDay(journal.listDays(), { current });
-    if (day) app.go({ view: 'day', date: day.date, entryId: day.entryId, random: true }, { replace: Boolean(current) });
+  openRandomDay({ current = null, among } = {}) {
+    const days = journal.listDays();
+    const day = pickRandomDay(among ? highlightsOf(days, among) : days, { current });
+    if (day) app.go({ view: 'day', date: day.date, entryId: day.entryId, random: true, among }, { replace: Boolean(current) });
   },
 
   // Must run soon after a tap, or the browser may block Google's window.

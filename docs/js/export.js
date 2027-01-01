@@ -74,15 +74,15 @@ export function createExporter({ journal, vault, cloud, moodOf, onChange = () =>
     const hidden = (row) => HIDDEN.has(row.review_status);
     const data = {
       about: 'My Diary export', version: 1, exported_at: now().toISOString(), has_photos: withPhotos,
-      entries: rows.entries.map(({ photo_ids: ignored, ...row }) => ({ ...row, moods: moods(row), photos: paths(row) })),
+      entries: rows.entries.map(({ photo_ids: ignored, ...row }) => ({ ...row, starred: row.starred === 'yes', first_times: parse(row.first_times), moods: moods(row), photos: paths(row) })),
       gratitudes: rows.gratitude.map((row) => ({ ...row, items: parse(row.items) })),
       moods: rows.moods,
     };
     const text = (content, type) => new Blob([content], { type });
     await zip.add('diary.json', text(JSON.stringify(data, null, 2), 'application/json'));
     await zip.add('diary.csv', text(toCsv([
-      ['date', 'title', 'content', 'moods', 'photos', 'created_at', 'updated_at'],
-      ...rows.entries.map((row) => [row.date, row.title, row.content, moods(row).join(', '), paths(row).join('; '), row.created_at, row.updated_at]),
+      ['date', 'title', 'content', 'moods', 'photos', 'favourite', 'first_times', 'created_at', 'updated_at'],
+      ...rows.entries.map((row) => [row.date, row.title, row.content, moods(row).join(', '), paths(row).join('; '), row.starred, parse(row.first_times).join('\n'), row.created_at, row.updated_at]),
     ]), 'text/csv'));
     await zip.add('gratitude.csv', text(toCsv([
       ['date', 'gratitudes', 'original_text'],

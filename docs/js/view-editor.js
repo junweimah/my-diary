@@ -1,9 +1,9 @@
 // Writing one day: date, mood, title, text, photos and gratitude list.
 import { addDays, format, fullDate, longDate, shortDate, today } from './dates.js';
-import { isEmpty, parseMoods } from './journal.js';
+import { isEmpty, parseFirsts, parseMoods } from './journal.js';
 import { MOOD_GROUPS } from './moods.js';
 import { preparePhoto } from './photos.js';
-import { ask, connectionLine, el, icon, iconButton, photoImage, statusText } from './ui.js';
+import { ask, connectionLine, el, firstLine, firstMark, icon, iconButton, photoImage, starButton, statusText } from './ui.js';
 import { viewPhotos } from './view-photo.js';
 
 const FIRST_ROWS = 3;
@@ -18,15 +18,15 @@ function growing(textarea) {
 }
 
 // A numbered list: Enter adds a row, the grip reorders, × deletes.
-function gratitudeList(items, onChange) {
-  const list = el('ol', { class: 'gratitude' });
+function lineList(items, onChange, { label, hints: [firstHint, nextHint], rows = FIRST_ROWS, className = '' }) {
+  const list = el('ol', { class: `gratitude ${className}` });
   const boxes = () => [...list.querySelectorAll('textarea')];
-  const hint = () => boxes().forEach((box, i) => { box.placeholder = i ? 'Something else' : 'Something good'; });
+  const hint = () => boxes().forEach((box, i) => { box.placeholder = i ? nextHint : firstHint; });
   const changed = () => { hint(); onChange(boxes().map((box) => box.value)); };
 
   function addRow(text = '', before = null) {
     const box = growing(el('textarea', {
-      rows: 1, value: text, enterKeyHint: 'next', 'aria-label': 'Something I\'m grateful for',
+      rows: 1, value: text, enterKeyHint: 'next', 'aria-label': label,
       onbeforeinput(event) {
         if (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph') return;
         event.preventDefault();
@@ -87,7 +87,7 @@ function gratitudeList(items, onChange) {
   }
 
   items.forEach((text) => addRow(text));
-  while (!items.length && list.children.length < FIRST_ROWS) addRow();
+  while (!items.length && list.children.length < rows) addRow();
   return {
     el: el('div', {}, list, el('button', { type: 'button', class: 'link', onclick: () => addRow().focus() }, icon('plus'), 'Add another')),
     focusEmpty: () => (boxes().find((box) => !box.value.trim()) ?? addRow()).focus(),
@@ -100,6 +100,7 @@ export function editorView(app, route) {
   const connection = connectionLine(app);
   const status = el('span', { class: 'status', role: 'status' });
   const saveButton = el('button', { type: 'button', class: 'save', onclick: () => app.save(doc) }, 'Save');
+  const star = starButton(() => journal.edit(doc, { starred: !doc.starred }));
   const problem = el('p', { class: 'warning', role: 'alert' });
   // Pressing the empty space around the text starts typing.
   const body = el('main', { class: 'editor', onclick: (event) => (event.target === body || event.target.matches('.writing')) && content?.focus() });
@@ -262,14 +263,15 @@ export function editorView(app, route) {
     const photos = JSON.parse(row.photo_ids || '[]').length;
     return el('div', {},
       el('p', { class: 'hint' }, [longDate(row.date), moods, photos && `${photos} photo${photos > 1 ? 's' : ''}`].filter(Boolean).join(' · ')),
-      row.title && el('h3', {}, row.title), el('p', { class: 'text' }, row.content));
+      row.title && el('h3', {}, row.title), el('p', { class: 'text' }, row.content),
+      parseFirsts(row).map((text) => firstLine(text)), row.starred === 'yes' && el('p', { class: 'hint' }, 'Favourite'));
   }
 
   function conflictSections() {
     return Object.entries(doc.conflict).map(([part, { remote }]) => {
       const mine = doc.deleting ? null : part === 'gratitude'
         ? { items: JSON.stringify(doc.items.filter((item) => item.trim())) }
-        : { date: doc.date, mood_id: doc.moods.join(','), title: doc.title, content: doc.content, photo_ids: JSON.stringify(doc.photos) };
+        : { date: doc.date, mood_id: doc.moods.join(','), title: doc.title, content: doc.content, photo_ids: JSON.stringify(doc.photos), starred: doc.starred ? 'yes' : '', first_times: JSON.stringify(doc.firsts.filter((text) => text.trim())) };
       const choice = (title, row, keep, label) => el('section', { class: 'version' }, el('h2', {}, title), version(part, row),
         el('button', { type: 'button', class: 'quiet', onclick: () => journal.resolve(doc, part, keep) }, label));
       return el('div', { class: 'versions' },
@@ -341,16 +343,19 @@ export function editorView(app, route) {
     if (hasConflict) return body.replaceChildren(...conflictSections());
 
     content = growing(el('textarea', { class: 'content', placeholder: 'What happened?', 'aria-label': 'Diary', value: doc.content, rows: 4, oninput: (event) => journal.edit(doc, { content: event.target.value }) }));
-    const thanks = gratitudeList(doc.items, (items) => journal.edit(doc, { items }));
+    const thanks = lineList(doc.items, (items) => journal.edit(doc, { items }), { label: 'Something I\'m grateful for', hints: ['Something good', 'Something else'] });
+    const firsts = lineList(doc.firsts, (items) => journal.edit(doc, { firsts: items }), { label: 'Something I did for the first time', hints: ['What did you do?', 'Something else'], rows: 1, className: 'firsts' });
     // Parts that are still empty stay out of the way on a phone until the bar opens them.
     // Moods are picked beside the text on a PC. A phone has the panel, and shows the picked ones above the title.
     const moodPart = el('section', { class: 'is-empty' }, el('h2', {}, 'Mood'), moodPicker());
     const photoPart = el('section', {}, el('h2', { class: 'only-wide' }, 'Photos'), photoStrip);
     const thanksPart = el('section', { class: doc.items.some((item) => item.trim()) ? '' : 'is-empty' }, el('h2', {}, 'Grateful for'), thanks.el);
-    const tool = (name, label, onclick) => el('button', { type: 'button', onclick }, icon(name), label);
+    const firstPart = el('section', { class: doc.firsts.some((item) => item.trim()) ? '' : 'is-empty' }, el('h2', {}, 'First time'), firsts.el);
+    const tool = (mark, label, onclick) => el('button', { type: 'button', onclick }, mark, label);
+    const opens = (part, lines) => () => { part.classList.remove('is-empty'); lines.focusEmpty(); };
     tools.replaceChildren(
-      tool('mood', 'Mood', openMoods), tool('photo', 'Photos', () => addPhotos()),
-      tool('list', 'Grateful', () => { thanksPart.classList.remove('is-empty'); thanks.focusEmpty(); }));
+      tool(icon('mood'), 'Mood', openMoods), tool(icon('photo'), 'Photos', () => addPhotos()),
+      tool(icon('list'), 'Grateful', opens(thanksPart, thanks)), tool(firstMark(), 'First time', opens(firstPart, firsts)));
     body.replaceChildren(
       el('div', { class: 'writing' }, problem, pickedMoods,
         title = el('input', {
@@ -362,7 +367,7 @@ export function editorView(app, route) {
             content.focus();
           },
         }), content),
-      el('div', { class: 'extras' }, moodPart, photoPart, thanksPart));
+      el('div', { class: 'extras' }, moodPart, firstPart, photoPart, thanksPart));
     showMoods();
     showPhotos();
   }
@@ -376,7 +381,8 @@ export function editorView(app, route) {
     status.hidden = !status.textContent;
     problem.textContent = doc.problem;
     problem.hidden = !doc.problem;
-    saveButton.hidden = state === 'conflict';
+    star.update(doc.starred);
+    star.el.hidden = saveButton.hidden = state === 'conflict';
     saveButton.disabled = ['new', 'saved', 'saving'].includes(state) || (isEmpty(doc) && !journal.hasBase(doc));
   }
 
@@ -385,7 +391,7 @@ export function editorView(app, route) {
   return {
     el: el('div', { class: 'page editing write-page' },
       el('header', { class: 'editor-head' }, iconButton('back', 'Back to entries', app.back),
-        el('div', { class: 'head-text' }, dateSlot, status), iconButton('more', 'More', openMenu), saveButton),
+        el('div', { class: 'head-text' }, dateSlot, status), star.el, iconButton('more', 'More', openMenu), saveButton),
       connection.el, body, tools),
     update,
     // A new entry is ready to type, title first. One that has words opens without the keyboard.

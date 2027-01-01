@@ -5,12 +5,13 @@ import { MOODS_VERSION, moodUpdates, STARTER_MOODS } from './moods.js';
 import { HIDDEN } from './import-rows.js';
 
 export const COLUMNS = {
-  Entries: ['id', 'date', 'title', 'content', 'mood_id', 'photo_ids', 'created_at', 'updated_at', 'source', 'source_id', 'review_status', 'review_note'],
+  Entries: ['id', 'date', 'title', 'content', 'mood_id', 'photo_ids', 'created_at', 'updated_at', 'source', 'source_id', 'review_status', 'review_note', 'starred', 'first_times'],
   Gratitude: ['id', 'date', 'items', 'original_text', 'created_at', 'updated_at', 'source', 'review_status', 'review_note'],
   Moods: ['mood_id', 'emoji', 'label', 'old_app_code', 'sort_order', 'active'],
   Settings: ['key', 'value'],
   ImportLog: ['run_id', 'started_at', 'step', 'item', 'result', 'details'],
 };
+const NEW_COLUMNS = ['starred', 'first_times']; // added after the first version
 const DATA_VERSION = '1';
 const FOLDER = 'application/vnd.google-apps.folder';
 const SHEET = 'application/vnd.google-apps.spreadsheet';
@@ -103,7 +104,9 @@ export function createCloud({ api }) {
     }
     tabs = Object.fromEntries(current.map((tab) => [tab.title, tab.id]));
     places = { folder, sheet, photos };
+    headers = {};
     monthFolders.clear();
+    if ('Entries' in tabs) await addNewColumns();
     if (tabs.Moods && tabs.Settings) {
       const [moods, settings] = await api.readRanges(sheet, ['Moods', 'Settings']);
       // Skipped if someone has rearranged these tabs: the diary itself still works.
@@ -111,6 +114,19 @@ export function createCloud({ api }) {
       if (isUsual) await changeRows(moodUpdates(toObjects(moods), toObjects(settings)));
     }
     return places;
+  }
+
+  // A Sheet from before stars and first times gets their columns once, after everything it already has.
+  // This is done before anything is saved, or a star could be lost for want of a place to put it.
+  async function addNewColumns() {
+    const [[header = []]] = await api.readRanges(places.sheet, ['Entries!1:1']);
+    const missing = NEW_COLUMNS.filter((name) => !header.includes(name));
+    if (!missing.length) return;
+    const [rows] = await api.readRanges(places.sheet, ['Entries']);
+    const columnIndex = Math.max(...rows.map((row) => row.length)); // past any notes that have no heading
+    await api.changeSheet(places.sheet, [{
+      updateCells: { start: { sheetId: tabs.Entries, rowIndex: 0, columnIndex }, rows: [{ values: missing.map((stringValue) => ({ userEnteredValue: { stringValue } })) }], fields: 'userEnteredValue' },
+    }]);
   }
 
   async function load() {

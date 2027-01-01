@@ -79,6 +79,10 @@ export function createVault({ db, now = Date.now, iterations }) {
     loadImport: () => read('import'),
     saveImport: (value) => write('import', value),
 
+    // Old entries that were turned down as a first time, and the words to look for.
+    loadFinder: () => read('finder'),
+    saveFinder: (value) => write('finder', value),
+
     async loadDocs() {
       return Promise.all((await db.entries('docs')).map(([, box]) => decryptJson(key, box)));
     },

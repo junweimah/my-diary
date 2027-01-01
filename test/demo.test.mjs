@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { addDays } from '../docs/js/dates.js';
 import { makeDiary } from '../docs/js/demo/diary.js';
 import { picture, readName, SCENE_NAMES } from '../docs/js/demo/pictures.js';
-import { DATES, EXTRAS, ORDINARY, RARE, STORY } from '../docs/js/demo/story.js';
+import { DATES, EXTRAS, MARKS, ORDINARY, RARE, STORY } from '../docs/js/demo/story.js';
 import { STARTER_MOODS } from '../docs/js/moods.js';
 import { daysBetween } from '../docs/js/stats.js';
 import { buildServiceWorker } from '../scripts/build-sw.mjs';
@@ -59,6 +59,11 @@ test('the list of rare days matches the ordinary days, and they stay rare', () =
     assert.ok(makeDiary(TODAYS[0]).filter((day) => day.title === title).length <= 2, title);
   }
   assert.ok(STORY.length && Object.keys(DATES).length && EXTRAS.good.length);
+});
+
+test('every star and first time in the demo belongs to a day of the story', () => {
+  const days = makeDiary(TODAYS[0]);
+  for (const title of Object.keys(MARKS)) assert.equal(days.filter((day) => day.title === title && (day.starred || day.firsts)).length, 1, title);
 });
 
 test('the demo page cannot reach the internet and is not copied to people\'s devices', () => {

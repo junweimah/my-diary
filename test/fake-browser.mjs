@@ -50,7 +50,7 @@ window.fake = {
       const isMemory = i % 365 < 2;
       const photos = i % 5 && !isMemory ? [] : Array.from({ length: (i % 6) + 1 }, (_, n) => picture(i + n));
       const text = `Made-up text for day ${i}. ${'Walked, ate and rested. '.repeat(i % 40)}${i % 50 ? '' : 'Saw a lighthouse at the end.'}`;
-      rows('Entries').push([`seed-e${i}`, date, i % 4 ? `Made-up day ${i}` : '', text, moods[i % 6], JSON.stringify(photos), stamp, stamp, 'app', '', '', '']);
+      rows('Entries').push([`seed-e${i}`, date, i % 4 ? `Made-up day ${i}` : '', text, moods[i % 6], JSON.stringify(photos), stamp, stamp, 'app', '', '', '', i % 40 === 5 ? 'yes' : '', i % 60 === 7 ? JSON.stringify([`Did thing ${i}`]) : '']);
       if (i % 3 === 0) rows('Gratitude').push([`seed-g${i}`, date, JSON.stringify(['good food', `friend number ${i}`]), '', stamp, stamp, 'app', '', '']);
     }
     await remember();

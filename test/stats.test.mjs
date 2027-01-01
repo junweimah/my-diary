@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { groupDays, partsOf, rangeOf, statsFor, stepDate, streaks, wordCount } from '../docs/js/stats.js';
 import { addDays } from '../docs/js/dates.js';
 
-const day = (date, more = {}) => ({ date, title: '', content: 'some words here', moods: [], photos: [], items: [], ...more });
+const day = (date, more = {}) => ({ date, title: '', content: 'some words here', moods: [], photos: [], firsts: [], starred: false, items: [], ...more });
 const run = (days, options) => statsFor(groupDays(days), { today: '2026-03-18', date: '2026-03-18', period: 'month', ...options });
 
 test('words are counted with and without spaces', () => {
@@ -67,7 +67,7 @@ test('an empty diary gives zeros, not errors', () => {
 });
 
 test('days are counted in each mood colour, and a mixed day counts in both', () => {
-  const day = (date, moods) => ({ date, title: 'x', content: 'words', moods, photos: [], items: [] });
+  const day = (date, moods) => ({ date, title: 'x', content: 'words', moods, photos: [], firsts: [], starred: false, items: [] });
   const stats = run([day('2026-03-01', ['happy', 'joyful']), day('2026-03-02', ['happy', 'sad']), day('2026-03-03', ['mood_basic_099']), day('2026-02-01', ['angry'])]);
   assert.deepEqual(stats.groups.filter((group) => group.count).map((group) => [group.id, group.count]), [['good', 2], ['low', 1]]);
   assert.equal(stats.hasMixedDays, true);

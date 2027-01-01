@@ -2,7 +2,7 @@
 // The same date always gives the same diary, so reloading brings back exactly what was there.
 import { addDays } from '../dates.js';
 import { daysBetween, weekdayOf } from '../stats.js';
-import { DATES, EXTRAS, ORDINARY, RARE, STORY, THANKS } from './story.js';
+import { DATES, EXTRAS, MARKS, ORDINARY, RARE, STORY, THANKS } from './story.js';
 
 // Random numbers that come out the same every time.
 export function randomFrom(seed) {
@@ -87,7 +87,7 @@ export function makeDiary(today) {
     const special = story.get(date) ?? occasion;
     if (special) {
       const [moods, title, content, scenes, items] = special;
-      days.push({ date, moods: moods.split(','), title, content, photos: photosOf(scenes), items });
+      days.push({ date, moods: moods.split(','), title, content, photos: photosOf(scenes), items, ...MARKS[title] });
       continue;
     }
     // Some days are missed, more of them in the hard weeks and none in a few good stretches.

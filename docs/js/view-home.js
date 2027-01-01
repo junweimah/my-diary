@@ -2,9 +2,9 @@
 import { addDays, format, monthName, shortDate, today } from './dates.js';
 import { hasDiary } from './journal.js';
 import { excerpt, isFiltering, markWords, matches, onThisDay, wordsIn } from './search.js';
-import { connectionLine, el, icon, iconButton, onceVisible, photoImage, statusText } from './ui.js';
+import { connectionLine, el, firstLine, icon, iconButton, onceVisible, photoImage, sharpPhoto, starIcon, statusText } from './ui.js';
 import { pageHead } from './shell.js';
-import { dayView } from './view-day.js';
+import { sideReader } from './side-reader.js';
 import { showRecapCard } from './view-recap.js';
 
 const PAGE = 40;
@@ -13,8 +13,7 @@ const NO_FILTER = { text: '', mood: '', year: '', photos: false };
 // Remembered while the app is open, so going back returns to the same place.
 const loaded = { home: PAGE, search: PAGE };
 let filter = { ...NO_FILTER };
-let selected = null; // the entry open beside the list on a wide screen
-const wide = matchMedia('(min-width: 75rem)');
+const memory = { day: null }; // the entry open beside the list on a wide screen
 // A phone has a separate search screen. A PC has room to keep the search box above the list.
 const narrow = matchMedia('(max-width: 63.99rem)');
 
@@ -36,8 +35,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
   const recap = el('div', { class: 'recap-card' });
   const memories = el('section', { class: 'memories' });
   const list = el('div', { class: 'days' });
-  const pane = el('div', { class: 'pane' });
-  let reader = null;
+  const reader = sideReader(app, { memory, list });
   const count = el('p', { class: 'hint', role: 'status' });
   const results = el('div', { class: 'results' }, count);
   let shown = '';
@@ -101,39 +99,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
     openRandom.hidden = !days.some((day) => day.status === 'saved');
   }
 
-  // ---- reading beside the list ----
-
-  const isSelected = (day) => selected && (day.entryId ? day.entryId === selected.entryId : day.date === selected.date && !selected.entryId);
-  function markSelected() {
-    for (const card of list.querySelectorAll('.day')) card.ariaCurrent = wide.matches && isSelected({ date: card.dataset.date, entryId: card.dataset.entry }) ? 'true' : null;
-  }
-  function select(day, { isMoving = false } = {}) {
-    selected = { date: day.date, entryId: day.entryId };
-    reader?.destroy();
-    reader = dayView(app, selected, { onMove: (other) => select(other, { isMoving: true }), onGone: () => { selected = null; } });
-    pane.replaceChildren(reader.el);
-    pane.scrollTop = 0;
-    markSelected();
-    if (isMoving) list.querySelector('.day[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }
   let found = []; // what the list holds now, after search and filters
-  function showPane() {
-    if (!wide.matches) {
-      reader?.destroy();
-      reader = null;
-      pane.replaceChildren();
-      return;
-    }
-    const day = found.find(isSelected) ?? found[0];
-    if (reader && day && isSelected(day)) return reader.update();
-    if (day) return select(day);
-    reader?.destroy();
-    reader = null;
-    pane.replaceChildren();
-  }
-  const open = (day) => (wide.matches && day.status === 'saved' ? select(day) : app.openDay(day));
-  const onWidth = () => { showPane(); markSelected(); };
-  wide.addEventListener('change', onWidth);
 
   // ---- the list ----
 
@@ -151,12 +117,14 @@ export function homeView(app, { search: isSearch = false } = {}) {
     const rest = day.title ? content : '';
     const needsItems = day.title ? !rest || (!isIn(rest) && isIn(items)) : !content || (!isIn(content) && isIn(items));
     const snippet = excerpt(needsItems ? items : rest, words);
-    return el('button', { type: 'button', class: 'day', 'data-date': day.date, 'data-entry': day.entryId, onclick: () => open(day) },
+    return el('button', { type: 'button', class: 'day', 'data-date': day.date, 'data-entry': day.entryId, onclick: () => reader.open(day) },
       el('span', { class: 'day-head' },
         el('span', { class: 'day-date' }, el('b', {}, format(day.date, { day: 'numeric' })), ` ${format(day.date, { weekday: 'short' })}`),
         emoji && el('span', { class: 'day-moods' }, emoji),
-        day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status))),
-      day.title ? el('span', { class: 'day-title' }, marked(day.title, words)) : el('span', { class: 'day-lead' }, marked(excerpt(lead, words), words)),
+        day.status !== 'saved' && el('span', { class: `status ${day.status}` }, statusText(day.status)),
+        day.starred && starIcon()),
+      day.firsts.map((text) => firstLine(marked(text, words))),
+      day.title ? el('span', { class: 'day-title' }, marked(day.title, words)) : (content || items || !day.firsts.length) && el('span', { class: 'day-lead' }, marked(excerpt(lead, words), words)),
       snippet && el('span', { class: 'day-snippet' }, marked(snippet, words)),
       day.photos.length > 0 && el('span', { class: 'day-photos' }, day.photos.slice(0, DAY_PHOTOS).map((photo) => photoImage(app, photo, 'thumb', ''))),
     );
@@ -175,17 +143,8 @@ export function homeView(app, { search: isSearch = false } = {}) {
     if (end < days.length) {
       const more = el('div', { class: 'more' });
       list.append(more);
-      onceVisible(more, () => { more.remove(); showDays(days, end, end + PAGE, month, words); markSelected(); });
+      onceVisible(more, () => { more.remove(); showDays(days, end, end + PAGE, month, words); reader.mark(); });
     }
-  }
-
-  // The small photo shows at once. The full one replaces it when the card is on screen.
-  function memoryPhoto(photo) {
-    const image = photoImage(app, photo, 'thumb', '');
-    return onceVisible(image, () => app.photoUrl(photo, 'full').then((url) => {
-      image.src = url;
-      image.classList.remove('loading', 'missing');
-    }).catch(() => {}));
   }
 
   // One card for each past year, to swipe through.
@@ -195,8 +154,8 @@ export function homeView(app, { search: isSearch = false } = {}) {
     memories.replaceChildren(el('h2', {}, 'On this day'), el('div', { class: 'memory-row' }, found.map(({ day, years }) => {
       const [photo] = day.photos;
       const words = day.content.trim() || day.items.join(' · ');
-      return el('button', { type: 'button', class: `memory${photo ? ' has-photo' : ''}`, onclick: () => open(day) },
-        photo && memoryPhoto(photo),
+      return el('button', { type: 'button', class: `memory${photo ? ' has-photo' : ''}`, onclick: () => reader.open(day) },
+        photo && sharpPhoto(app, photo),
         day.photos.length > 1 && el('span', { class: 'memory-more' }, icon('photo'), String(day.photos.length)),
         el('span', { class: 'memory-text' },
           el('span', { class: 'memory-years' }, `${years === 1 ? '1 year ago' : `${years} years ago`} ${app.moodsOf(day).map((mood) => mood.emoji).join('')}`.trim()),
@@ -222,7 +181,7 @@ export function homeView(app, { search: isSearch = false } = {}) {
     const days = journal.listDays();
     const now = today();
     const state = JSON.stringify([now, filter, journal.isLoaded, journal.unreadable, journal.moods, days]);
-    if (state === shown) return reader?.update();
+    if (state === shown) return reader.update();
     shown = state;
     updateFilters(days);
 
@@ -250,20 +209,18 @@ export function homeView(app, { search: isSearch = false } = {}) {
         : 'Your entries will appear here once you\'re connected to Google.'));
     }
     showDays(found, 0, loaded[place], '', isSearching ? wordsIn(filter.text) : []);
-    showPane();
-    markSelected();
+    reader.show(found);
   }
 
   update();
   return {
     el: el('div', { class: 'split' },
-      el('div', { class: `page entries${isSearch ? ' searching' : ''}` }, pageHead(app, 'Entries', connection, [openRandom, openSearch]), el('main', {}, notice, filters, recap, missed, memories, results, list)), pane),
+      el('div', { class: `page entries${isSearch ? ' searching' : ''}` }, pageHead(app, 'Entries', connection, [openRandom, openSearch]), el('main', {}, notice, filters, recap, missed, memories, results, list)), reader.el),
     update,
     ready: () => { if (isSearch && narrow.matches && !isFiltering(filter)) searchBox.focus({ preventScroll: true }); },
     destroy() {
       clearTimeout(typing);
-      reader?.destroy();
-      wide.removeEventListener('change', onWidth);
+      reader.destroy();
     },
   };
 }

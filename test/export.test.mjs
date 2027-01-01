@@ -12,7 +12,7 @@ async function setUp(count = 2) {
   for (let i = 1; i <= count; i++) {
     const doc = pc.journal.open(`2026-03-0${i}`);
     await pc.journal.addPhoto(doc, photo(`picture ${i}`));
-    pc.journal.edit(doc, { title: `Day ${i}`, content: 'Said "hi",\nthen left 🙂', moods: ['calm'], items: ['tea', 'rain'] });
+    pc.journal.edit(doc, { title: `Day ${i}`, content: 'Said "hi",\nthen left 🙂', moods: ['calm'], items: ['tea', 'rain'], starred: i === 1, firsts: i === 1 ? ['Rode a horse'] : [] });
     await pc.journal.save(doc);
     pc.journal.close(doc);
   }
@@ -35,6 +35,8 @@ test('the export holds every entry, gratitude and photo', async () => {
   assert.equal(files.get('photos/2026/2026-03-02 1.webp'), 'picture 2');
   const data = JSON.parse(files.get('diary.json'));
   assert.deepEqual(data.entries.map((entry) => [entry.date, entry.title, entry.moods, entry.photos]), [['2026-03-01', 'Day 1', ['Calm'], ['photos/2026/2026-03-01 1.webp']], ['2026-03-02', 'Day 2', ['Calm'], ['photos/2026/2026-03-02 1.webp']]]);
+  assert.deepEqual(data.entries.map((entry) => [entry.starred, entry.first_times]), [[true, ['Rode a horse']], [false, []]]);
+  assert.match(files.get('diary.csv'), /,yes,Rode a horse,/);
   assert.deepEqual(data.gratitudes[0].items, ['tea', 'rain']);
   assert.match(files.get('diary.csv'), /"Said ""hi"",\nthen left 🙂"/);
   assert.deepEqual(missing, []);

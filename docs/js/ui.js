@@ -37,6 +37,7 @@ const ICONS = {
   photo: 'M4 7h3.5l1.5-2h6l1.5 2H20v12H4ZM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z',
   calendar: 'M5 6h14v14H5ZM5 10.5h14M9 3.5V8M15 3.5V8',
   random: 'M3.5 7H7c4.8 0 5.2 10 10 10h3.2M3.5 17H7c1.7 0 2.8-1.3 3.7-3M13.3 10c.9-1.7 2-3 3.7-3h3.2M17.7 4.5L20.2 7l-2.5 2.5M17.7 14.5l2.5 2.5-2.5 2.5',
+  star: 'M12 3.6l2.55 5.35 5.85.78-4.3 4.05 1.08 5.82L12 16.75 6.82 19.6l1.08-5.82-4.3-4.05 5.85-.78Z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   sync: 'M19.5 12a7.5 7.5 0 0 1-13.4 4.6M4.5 12a7.5 7.5 0 0 1 13.4-4.6M18.5 3.5v4.3h-4.3M5.5 20.5v-4.3h4.3',
 };
@@ -56,6 +57,27 @@ export function icon(name) {
 export const iconButton = (name, label, onclick, props = {}) => el('button', {
   type: 'button', class: 'icon-button', title: label, 'aria-label': label, onclick, ...props,
 }, icon(name));
+
+// A full star is a favourite. An empty one can become it.
+export function starIcon(isOn = true) {
+  const node = icon('star');
+  node.classList.toggle('on', isOn);
+  return node;
+}
+export function starButton(onclick) {
+  const node = iconButton('star', '', onclick, { class: 'icon-button star-button' });
+  return {
+    el: node,
+    update(isOn) {
+      node.ariaPressed = String(isOn);
+      node.title = node.ariaLabel = isOn ? 'Remove from favourites' : 'Add to favourites';
+      node.firstChild.classList.toggle('on', isOn);
+    },
+  };
+}
+export const firstMark = () => el('span', { class: 'first-mark', title: 'First time' }, '1st');
+// Something done for the first time, on a line of its own.
+export const firstLine = (...text) => el('span', { class: 'first-line' }, firstMark(), el('span', {}, text));
 
 // Shows a question and resolves to the chosen action's value, or null.
 export function ask({ title, body, actions, className = '' }) {
@@ -103,6 +125,15 @@ export function photoImage(app, photo, size, alt) {
       image.classList.replace('loading', 'missing');
     }
   });
+}
+
+// The small photo shows at once. The full one replaces it when it is on screen.
+export function sharpPhoto(app, photo) {
+  const image = photoImage(app, photo, 'thumb', '');
+  return onceVisible(image, () => app.photoUrl(photo, 'full').then((url) => {
+    image.src = url;
+    image.classList.remove('loading', 'missing');
+  }).catch(() => {}));
 }
 
 const STATUS = {

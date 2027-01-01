@@ -2,7 +2,7 @@
 import { format, longDate, monthName, shortDate, today } from './dates.js';
 import { hasDiary } from './journal.js';
 import { headline, longMonth, monthToAnnounce, recapMonths, recapOf } from './recap.js';
-import { count, el, icon, iconButton, number, photoImage } from './ui.js';
+import { count, el, firstLine, icon, iconButton, number, photoImage, starIcon } from './ui.js';
 
 const HIDDEN_KEY = 'mydiary-recap-hidden'; // only the month, so nothing private leaves the encrypted copy
 let year = null; // remembered while the app is open, so going back returns to the same year
@@ -102,11 +102,12 @@ export function recapView(app, { month, fromList = false }) {
   const next = iconButton('next', 'Later month', () => open(later));
   const section = (title, ...children) => el('section', {}, el('h2', {}, title), ...children);
 
+  // `why` is left out for favourites: the star says it.
   function standOut({ why, day }) {
     const [photo] = day.photos;
     return el('button', { type: 'button', class: `memory${photo ? ' has-photo' : ''}`, onclick: () => app.openDay(day) },
       photo && photoImage(app, photo, 'full', ''),
-      el('span', { class: 'memory-text' }, el('span', { class: 'memory-years' }, `${why} · ${format(day.date, { weekday: 'short', day: 'numeric' })} ${emojiOf(app, day)}`.trim()),
+      el('span', { class: 'memory-text' }, el('span', { class: 'memory-years' }, why ? `${why} · ` : starIcon(), `${format(day.date, { weekday: 'short', day: 'numeric' })} ${emojiOf(app, day)}`.trim()),
         el('span', { class: 'memory-title' }, headline(day)), !photo && day.title && day.content.trim() && el('span', { class: 'memory-words' }, day.content.trim().slice(0, 200))));
   }
 
@@ -125,6 +126,9 @@ export function recapView(app, { month, fromList = false }) {
     const recap = recapOf(days, month, { today: today(), nameOf: (id) => app.mood(id).label });
     const parts = recap.weeks.length ? [
       recap.groups.length > 0 && section('How it felt', ...mix(recap.groups)),
+      recap.firsts.length > 0 && section('First times', el('ul', { class: 'recap-firsts' }, recap.firsts.map(({ day, text }) => el('li', {}, el('button', { type: 'button', onclick: () => app.openDay(day) },
+        el('span', { class: 'recap-date' }, format(day.date, { weekday: 'short', day: 'numeric' })), firstLine(text)))))),
+      recap.favourites.length > 0 && section('Your favourite days', el('div', { class: 'memory-row' }, recap.favourites.map((day) => standOut({ day })))),
       recap.standOuts.length > 0 && section('Days that stood out', el('div', { class: 'memory-row' }, recap.standOuts.map(standOut))),
       section(recap.hasEntries ? 'What happened' : 'Grateful for', recap.weeks.map((week) => el('div', { class: 'recap-week' },
         el('h3', {}, week.from === week.to ? format(week.from, { day: 'numeric', month: 'long' }) : `${Number(week.from.slice(8))} to ${format(week.to, { day: 'numeric', month: 'long' })}`),

@@ -13,7 +13,7 @@ export function matches(day, { text, mood, year, photos }) {
   if (photos && !day.photos.length) return false;
   const words = wordsIn(text);
   if (!words.length) return true;
-  const all = [day.title, day.content, ...day.items].join('\n').toLocaleLowerCase();
+  const all = [day.title, day.content, ...day.firsts, ...day.items].join('\n').toLocaleLowerCase();
   return words.every((word) => all.includes(word));
 }
 

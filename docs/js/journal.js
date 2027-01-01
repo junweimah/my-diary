@@ -28,13 +28,16 @@ const photoIds = (photos) => photos.flatMap((photo) => [photo.id, photo.thumb]).
 // in the order they were chosen.
 export const parseMoods = (cell) => (cell ?? '').split(',').map((id) => id.trim()).filter(Boolean);
 
+export const parseFirsts = (row) => parseList(row?.first_times).map(String);
+
 const entryFields = (row) => ({
   moods: parseMoods(row?.mood_id), title: row?.title ?? '', content: row?.content ?? '', photos: parseList(row?.photo_ids),
+  starred: row?.starred === 'yes', firsts: parseFirsts(row),
 });
 const gratitudeFields = (row) => ({ items: parseList(row?.items).map(String) });
 const fieldsOf = { entry: entryFields, gratitude: gratitudeFields };
 
-export const hasDiary = (day) => Boolean(day.moods.length || day.title.trim() || day.content.trim() || day.photos.length);
+export const hasDiary = (day) => Boolean(day.moods.length || day.title.trim() || day.content.trim() || day.photos.length || cleanItems(day.firsts).length);
 export const isEmpty = (day) => !hasDiary(day) && !cleanItems(day.items).length;
 
 function buildRow(part, day, base, id, stamp) {
@@ -44,15 +47,18 @@ function buildRow(part, day, base, id, stamp) {
     source_id: '', ...shared,
     mood_id: day.moods.join(','), title: day.title.trim(), content: day.content,
     photo_ids: JSON.stringify(day.photos.map(({ id: photo, thumb, w, h }) => ({ id: photo, thumb, w, h }))),
+    starred: day.starred ? 'yes' : '', first_times: JSON.stringify(cleanItems(day.firsts)),
   };
 }
 
 function needsSaving(part, day, base) {
-  if (!base) return part === 'entry' ? hasDiary(day) : cleanItems(day.items).length > 0;
+  // A star on a day that only has gratitudes needs a diary row to be kept in.
+  if (!base) return part === 'entry' ? hasDiary(day) || (day.starred && !isEmpty(day)) : cleanItems(day.items).length > 0;
   if (base.date !== day.date) return true;
   if (part === 'gratitude') return JSON.stringify(cleanItems(day.items)) !== JSON.stringify(gratitudeFields(base).items);
   const old = entryFields(base);
-  return old.moods.join() !== day.moods.join() || old.title !== day.title.trim() || old.content !== day.content
+  return old.starred !== day.starred || JSON.stringify(old.firsts) !== JSON.stringify(cleanItems(day.firsts))
+    || old.moods.join() !== day.moods.join() || old.title !== day.title.trim() || old.content !== day.content
     || day.photos.some((photo) => photo.local) || photoIds(old.photos).join() !== photoIds(day.photos).join();
 }
 
@@ -177,9 +183,9 @@ export function createJournal({
       if (!seen.has(date)) days.push({ date, status: 'saved', ...entryFields(null), ...gratitudeFields(row), original: row.original_text });
     }
     for (const doc of waiting) {
-      days.push({ ...entryFields(null), date: doc.date, entryId: doc.entryId, status: statusOf(doc), moods: doc.moods, title: doc.title, content: doc.content, photos: doc.photos, items: cleanItems(doc.items) });
+      days.push({ ...entryFields(null), date: doc.date, entryId: doc.entryId, status: statusOf(doc), moods: doc.moods, title: doc.title, content: doc.content, photos: doc.photos, starred: doc.starred, firsts: doc.firsts, items: doc.items });
     }
-    return days.map((day) => ({ ...day, items: cleanItems(day.items) }))
+    return days.map((day) => ({ ...day, items: cleanItems(day.items), firsts: cleanItems(day.firsts) }))
       .filter((day) => !isEmpty(day) || day.status !== 'saved')
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
@@ -224,7 +230,7 @@ export function createJournal({
   function tooLong(doc) {
     const cells = {
       'The diary text': doc.content, 'The title': doc.title,
-      'The gratitude list': JSON.stringify(cleanItems(doc.items)), 'The photo list': JSON.stringify(doc.photos),
+      'The gratitude list': JSON.stringify(cleanItems(doc.items)), 'The photo list': JSON.stringify(doc.photos), 'The list of first times': JSON.stringify(cleanItems(doc.firsts)),
     };
     const [name, text] = Object.entries(cells).find(([, value]) => value.length > MAX_CELL) ?? [];
     return name ? `${name} is ${text.length.toLocaleString('en')} characters. Google Sheets allows ${MAX_CELL.toLocaleString('en')}. Please shorten it. Your draft is safe on this device.` : '';
@@ -238,6 +244,19 @@ export function createJournal({
     onChange();
     await persist(doc);
     if (!doc.problem) await sync();
+  }
+
+  // Stars a day or adds a first time without opening it for writing. A day with writing that isn't saved
+  // keeps the change in its draft, because saving would send the unfinished text too.
+  async function mark({ date, entryId }, changes) {
+    const wasOpen = openKey;
+    const doc = open(date, entryId);
+    const isUnfinished = ['draft', 'problem', 'conflict'].includes(doc.status);
+    edit(doc, changes);
+    const saving = isUnfinished ? null : save(doc);
+    await close(doc);
+    openKey = wasOpen;
+    await saving;
   }
 
   async function remove(doc) {
@@ -482,10 +501,12 @@ export function createJournal({
       data = await vault.loadData();
       for (const doc of await vault.loadDocs()) {
         doc.moods ??= parseMoods(doc.mood_id); // drafts from before several moods were possible
+        doc.starred ??= false; // and from before stars and first times
+        doc.firsts ??= [];
         docs.set(doc.key, doc);
       }
     },
-    open, close, edit, moveTo, isTaken, addPhoto, removePhoto, save, remove, discard, resolve, change, sync, flush, listDays, statusOf,
+    open, close, edit, moveTo, isTaken, addPhoto, removePhoto, save, mark, remove, discard, resolve, change, sync, flush, listDays, statusOf,
     hasDiaryOn: (date) => listDays().some((day) => day.date === date && hasDiary(day)),
     // Text typed into an unsaved new day can follow the writer to another date.
     canCarry: (doc) => !hasBase(doc) && !doc.tried.length && !isEmpty(doc),

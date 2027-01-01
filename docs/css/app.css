@@ -117,12 +117,12 @@ form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .connection { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
 .connection.needs-action { min-height: 2.75rem; margin-top: 0.375rem; }
 nav {
-  position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); min-height: var(--bar-height);
+  position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: var(--bar-height);
   padding: 0.25rem 0.5rem max(0.25rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--raised); --muted: var(--muted-raised);
 }
 nav .connection { display: none; }
-.tab { display: grid; justify-items: center; align-content: center; gap: 0.125rem; min-height: 3.5rem; padding: 0.25rem; border-radius: 1rem; background: none; color: var(--muted); font-size: 0.8125rem; font-weight: 500; line-height: 1.3; }
-.tab .icon { box-sizing: content-box; padding: 0.1875rem 1.125rem; border-radius: 1rem; }
+.tab { display: grid; justify-items: center; align-content: center; gap: 0.125rem; min-height: 3.5rem; padding: 0.25rem; border-radius: 1rem; background: none; color: var(--muted); font-size: min(0.8125rem, 3.9vw); font-weight: 500; line-height: 1.3; white-space: nowrap; }
+.tab .icon { box-sizing: content-box; padding: 0.1875rem min(1.125rem, 4.5vw); border-radius: 1rem; }
 .tab[aria-current] { color: var(--text); font-weight: 650; }
 .tab[aria-current] .icon { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); }
 .write {
@@ -135,7 +135,8 @@ nav .connection { display: none; }
 @media (max-width: 63.99rem) {
   .only-wide, nav.is-tucked, .no-write .write { display: none; }
   /* One row must hold every button, so large text stops growing where it would no longer fit. */
-  .entries .page-head .icon-button, .editor-head:has(.random, .all-months) .icon-button { width: min(3rem, 12.5vw); }
+  .entries .page-head .icon-button, .editor-head:has(.all-months) .icon-button { width: min(3rem, 12.5vw); }
+  .editor-head:has(.random) .icon-button { width: min(3rem, 11.6vw); }
   .entries .page-head h1 { font-size: min(1.625rem, 9vw); white-space: nowrap; }
   .editor-head:has(.random) .save { padding-inline: min(1.25rem, 4.4vw); }
   .all-months { font-size: min(1rem, 4.8vw); }
@@ -341,6 +342,9 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
 .gratitude { padding: 0; list-style: none; counter-reset: row; }
 .gratitude li { display: flex; align-items: flex-start; border-bottom: 1px solid var(--line); counter-increment: row; background: var(--bg); }
 .gratitude li::before { content: counter(row) "."; flex: none; width: 2rem; padding-top: 0.75rem; color: var(--muted); }
+.firsts li { align-items: center; }
+.firsts li::before { content: "1st"; width: auto; margin-right: 0.625rem; padding: 0.25rem 0.375rem; border-radius: 0.375rem; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-size: 0.75rem; font-weight: 700; line-height: 1.2; }
+.firsts .grip { display: none; }
 .gratitude li:focus-within { border-color: var(--accent); }
 .gratitude textarea { flex: 1; min-width: 0; min-height: 3rem; padding: 0.75rem 0; resize: none; field-sizing: content; }
 .gratitude .icon { width: 1.25rem; height: 1.25rem; }
@@ -361,7 +365,8 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
   .write-page .editor { flex: 1; min-height: 0; align-content: start; gap: 1.25rem; padding: 0.25rem 1.25rem 2rem; overflow-y: auto; overscroll-behavior: contain; }
   /* One row must hold the date and the buttons, so large text stops growing where it would no longer fit. */
   .write-page .save { margin-right: 0.5rem; padding-inline: min(1rem, 4.4vw); font-size: min(1rem, 4.8vw); }
-  .write-page .editor-head .icon-button { width: min(3rem, 12.8vw); }
+  .write-page .editor-head { gap: 0; }
+  .write-page .editor-head .icon-button { width: min(2.75rem, 10.6vw); }
   .date-button { font-size: min(1rem, 4.4vw); overflow-wrap: normal; }
   .date-button .icon { width: min(1.25rem, 5.4vw); }
   .head-text { position: relative; }
@@ -369,11 +374,13 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
   .head-text:has(.status:not([hidden])) .date-button { padding-bottom: 1rem; }
   .extras .is-empty { display: none; }
   .reading h1 { order: 1; margin-top: 0.5rem; } /* the moods come first, as on the writing page */
+  .reading .first-lines { order: 2; }
   .writing .chips { gap: 0.375rem; margin: 0.25rem 0 0.5rem; }
   .writing .chip { padding-inline: min(0.75rem, 3.2vw); font-size: min(0.9375rem, 4.2vw); }
   .extras:not(:has(> :not(.is-empty))) { display: none; }
   .tools { flex: none; display: flex; max-width: none; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--raised); }
-  .tools button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.25rem; padding: 0.25rem; border-radius: 0; background: none; color: var(--text); font-size: min(0.9375rem, 4vw); white-space: nowrap; }
+  .tools button { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: 0.1875rem; min-height: 3.25rem; padding: 0.25rem 0; border-radius: 0; background: none; color: var(--text); font-size: min(0.8125rem, 3.9vw); line-height: 1.2; white-space: nowrap; }
+  .tools .first-mark { height: min(1.25rem, 6vw); padding-inline: 0.25rem; border: 1.5px solid; background: none; font-size: min(0.6875rem, 3.2vw); }
   .tools .icon { width: min(1.375rem, 6vw); height: min(1.375rem, 6vw); color: var(--accent); }
 }
 
@@ -670,6 +677,70 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
 .recap-mix { display: flex; gap: 2px; height: 0.5rem; border-radius: 0.25rem; overflow: hidden; }
 .recap-mix i { flex: 1 0 0; background: var(--group); }
 
+/* ---- favourites and first times ---- */
+.icon-star.on { fill: currentColor; }
+.star-button[aria-pressed="true"] { color: var(--accent); }
+.first-mark { flex: none; display: inline-grid; place-items: center; height: 1.375rem; padding: 0 0.375rem; border-radius: 0.375rem; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-family: var(--ui); font-size: 0.75rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.first-line { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; font-family: var(--writing); font-weight: 600; line-height: 1.4; }
+.first-line > :last-child { min-width: 0; }
+.first-lines { display: grid; gap: 0.375rem; font-size: 1.0625rem; }
+.day-head .icon-star { align-self: center; width: 1.125rem; height: 1.125rem; margin-left: auto; color: var(--accent); }
+.day-head .status + .icon-star { margin-left: 0; }
+
+/* The Highlights tab */
+.highlight-kinds { margin-bottom: 1.25rem; }
+.highlight-kinds button { padding-inline: 0.25rem; font-size: min(1rem, 4.2vw); }
+.year-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-top: 1.75rem; }
+.year-line:first-child { margin-top: 0; }
+.days .year-line h2, .timeline-year h2 { margin: 0; color: var(--text); font-size: 1.375rem; }
+.highlight .first-line { margin-top: 0.125rem; font-size: 1.125rem; }
+.highlight-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.875rem; }
+.highlight-entry > span { display: grid; gap: 0.125rem; min-width: 0; }
+.day .highlight-entry img { width: 4.75rem; }
+.day-title.is-second { font-size: 1rem; font-weight: 500; }
+.highlight .day-snippet { -webkit-line-clamp: 2; }
+.finder-link { margin-top: 1.5rem; }
+
+/* The timeline in Calendar */
+.timelines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 1.25rem; }
+.timeline-year { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin-bottom: 1rem; }
+.timeline { --line-at: 0.4375rem; display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.timeline > li { position: relative; padding: 0 0 1.5rem 1.75rem; }
+.timeline > li::before { content: ""; position: absolute; top: 0.5rem; bottom: -0.5rem; left: var(--line-at); width: 2px; background: var(--line); }
+.timeline > li:last-child::before { bottom: 1.5rem; }
+.knot { position: absolute; top: 0.1875rem; left: calc(var(--line-at) - 0.4375rem); display: grid; place-items: center; width: 1rem; height: 1rem; }
+.knot i { width: 0.625rem; height: 0.625rem; border: 2px solid var(--accent); border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 3px var(--bg); }
+.knot .icon { width: 1.25rem; height: 1.25rem; background: var(--bg); color: var(--accent); }
+.moment { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; width: 100%; min-height: 2.75rem; padding: 0; border-radius: 0.5rem; background: none; color: var(--text); font-weight: 400; line-height: 1.4; text-align: left; }
+.moment-text { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
+.moment img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 0.875rem; }
+.is-big .first-line, .is-big .day-title:not(.is-second) { font-size: 1.1875rem; }
+.moment .day-title.is-second { color: var(--muted); font-weight: 400; }
+.calendar-page > main > .segments { grid-auto-columns: auto; width: 100%; }
+.calendar-page > main > .segments button { padding-inline: min(0.875rem, 3.4vw); font-size: min(0.9375rem, 4.1vw); white-space: nowrap; }
+
+/* Marks in the calendar. The star has the corner, so the row under the mood still fits. */
+.cell { position: relative; }
+.cell > .icon-star { position: absolute; top: 0.1875rem; right: 0.1875rem; width: min(0.75rem, 3.4vw); height: min(0.75rem, 3.4vw); color: var(--accent); }
+.cell.coloured > .icon-star { color: inherit; }
+.marks b { font-size: 0.9em; letter-spacing: -0.02em; }
+.highlights-only { margin-bottom: 1rem; }
+.only-highlights .squares i:not(.is-highlight) { opacity: 0.16; }
+.only-highlights .squares .is-highlight { box-shadow: inset 0 0 0 1.5px var(--text); }
+
+/* In the recap */
+.recap-firsts button { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); align-items: baseline; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.625rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font-weight: 400; line-height: 1.4; text-align: left; }
+.memory-years .icon-star { width: 1rem; height: 1rem; margin-right: 0.25rem; vertical-align: -0.1875rem; }
+
+/* Looking for first times in old entries */
+.finder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; padding-top: 0.75rem; }
+.finder-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; }
+.finder-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; padding: 1rem; border: 1px solid var(--line); border-radius: 0.875rem; background: var(--raised); --muted: var(--muted-raised); }
+.finder-card .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.finder-card .field input { background: var(--bg); font-family: var(--writing); }
+.finder-card .choices button { min-height: 2.75rem; }
+.finder-card.is-decided { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-block: 0.5rem; }
+
 /* A panel that opens from the bottom of the phone. */
 .sheet { width: 100%; max-width: 32rem; max-height: 90dvh; margin: auto auto 0; padding: 0; border-radius: 1.375rem 1.375rem 0 0; border-bottom: 0; }
 .sheet-body { display: grid; gap: 1rem; padding: 1rem 1rem max(1.5rem, env(safe-area-inset-bottom)); }
@@ -729,6 +800,7 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
   .cell { grid-template-rows: auto 1fr auto; grid-template-columns: 1fr auto; justify-items: start; min-height: 7rem; padding: 0.625rem 0.75rem; text-align: left; }
   .cell .emoji, .cell .emoji.pair { grid-row: 1; grid-column: 2; font-size: 1.125rem; }
   .cell .marks { grid-row: 3; grid-column: 1 / -1; gap: 0.25rem; font-size: 0.8125rem; }
+  .cell > .icon-star { top: auto; right: 0.625rem; bottom: 0.5rem; width: 1rem; height: 1rem; }
   .cell-title { grid-row: 2; grid-column: 1 / -1; align-self: start; margin-top: 0.25rem; display: -webkit-box; overflow: hidden; color: var(--muted); font-family: var(--writing); font-size: 0.875rem; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .month-bar { grid-template-columns: auto auto auto; justify-content: start; gap: 0.5rem; }
   .page:has(> .settings:not(.importing)) { max-width: 60rem; }
@@ -742,6 +814,13 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
   .recap-photos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .recap-list ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3rem; }
   .year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  .calendar-page > main > .segments { width: fit-content; }
+  .timelines { max-width: 54rem; }
+  .timeline { --line-at: 7.4375rem; }
+  .timeline > li { padding: 0 0 2rem 9.5rem; }
+  .timeline-year { padding-left: 9.5rem; }
+  .moment .day-date { position: absolute; top: 0; left: 0; width: 6.25rem; text-align: right; }
+  .moment:has(img) { grid-template-columns: 20rem minmax(0, 1fr); gap: 1.5rem; }
   .days-panel, .matrix-panel { grid-column: span 7; }
   .moods-panel, .words-panel { grid-column: span 5; }
   .pairs-panel, .topics-panel { grid-column: span 6; }

@@ -77,7 +77,7 @@ async function fillDiary() {
   await createCloud({ api: createApi({ auth: { getToken: () => 'demo', forget() {} }, fetch: google.fetch }) }).connect(); // makes the empty Sheet and folders
   const [sheet] = Object.values(google.state.sheets);
   const rows = (title) => sheet.find((tab) => tab.title === title).rows;
-  for (const { date, moods, title, content, photos, items } of makeDiary(today())) {
+  for (const { date, moods, title, content, photos, items, starred, firsts = [] } of makeDiary(today())) {
     const stamp = `${date}T13:30:00.000Z`;
     for (const { id, thumb, w, h } of photos) {
       for (const [file, tag] of [[id, 'photo'], [thumb, 'thumb']]) {
@@ -85,7 +85,7 @@ async function fillDiary() {
         google.state.files[file] = { id: file, name: `${date}_${file}.webp`, mimeType: 'image/webp', parents: [], appProperties: { mydiary: tag }, trashed: false, createdTime: stamp };
       }
     }
-    if (moods.length || title || content || photos.length) rows('Entries').push([`entry-${date}`, date, title, content, moods.join(','), JSON.stringify(photos), stamp, stamp, 'app', '', '', '']);
+    if (moods.length || title || content || photos.length) rows('Entries').push([`entry-${date}`, date, title, content, moods.join(','), JSON.stringify(photos), stamp, stamp, 'app', '', '', '', starred ? 'yes' : '', JSON.stringify(firsts)]);
     if (items.length) rows('Gratitude').push([`thanks-${date}`, date, JSON.stringify(items), '', stamp, stamp, 'app', '', '']);
   }
 }
