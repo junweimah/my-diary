@@ -362,7 +362,10 @@ mark { border-radius: 0.1875rem; background: color-mix(in srgb, var(--attention)
   .write-page > * { width: 100%; max-width: 44rem; margin-inline: auto; }
   .write-page .editor-head { position: static; flex: none; padding-inline: 0.5rem; }
   .write-page .connection { flex: none; padding: 0 1.25rem 0.5rem; margin-top: 0; }
-  .write-page .editor { flex: 1; min-height: 0; align-content: start; gap: 1.25rem; padding: 0.25rem 1.25rem 2rem; overflow-y: auto; overscroll-behavior: contain; }
+  .write-page .editor { flex: 1; min-height: 0; align-content: start; gap: 1.25rem; padding: 0.25rem 1.25rem 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .write-page .editor.choosing { padding-bottom: 2rem; }
+  /* The line being typed stays near the middle: the browser keeps the cursor out of the scroll padding, and the space under the text leaves room for that. */
+  .write-page .editor:has(textarea:focus) { scroll-padding-bottom: 45%; }
   /* One row must hold the date and the buttons, so large text stops growing where it would no longer fit. */
   .write-page .save { margin-right: 0.5rem; padding-inline: min(1rem, 4.4vw); font-size: min(1rem, 4.8vw); }
   .write-page .editor-head { gap: 0; }
@@ -777,9 +780,11 @@ section.panel { display: grid; grid-template-columns: minmax(0, 1fr); align-cont
   .write-page .save { margin-right: 0; }
   .write-page .editor { grid-template-columns: minmax(0, 1fr) var(--side); gap: 0; padding: 0; }
   .write-page .editor.choosing { grid-template-columns: minmax(0, 48rem); padding: 1rem 2rem 4rem; }
-  .writing { width: 100%; max-width: 44rem; margin: 0 auto; padding: 1.25rem 2.5rem 4rem; }
+  .writing { width: 100%; max-width: 44rem; margin: 0 auto; padding: 1.25rem 2.5rem 0; }
   .writing .title { min-height: 3.5rem; font-size: 1.75rem; }
-  .writing .content { min-height: 50dvh; }
+  .writing .content { min-height: 75dvh; padding-bottom: 50dvh; }
+  /* As on the phone, the line being typed stays near the middle. At the top, the cursor stays clear of the header. */
+  html:has(.content:focus) { scroll-padding-block: 6rem 50dvh; }
   .extras { position: sticky; top: 5rem; height: calc(100dvh - 5rem); gap: 1.25rem; padding: 0.25rem 1rem 1.5rem; border-left: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .extras > section { gap: 0.625rem; }
   .extras .mood-rows { gap: 0.125rem; }

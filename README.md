@@ -22,6 +22,7 @@ A private diary and gratitude web app for one person. It is a static website wit
   - **Moments** shows your favourites and first times as one line through the years. Favourites have a big photo. Tap a day to read it.
   - A star in the corner of a day is a favourite, and **1st** is a first time. In **Year**, **Only highlights** fades every other day.
 - Writing opens with the cursor in the title. Press Enter to go to the text. On a phone, **Mood**, **Photos**, **Grateful** and **First time** sit in a bar at the bottom, and the moods you pick show above the title. On a PC they are beside the text.
+- In a long entry, the line you are typing stays near the middle of the screen, with empty space under it.
 - Tap the date at the top to change it. The menu tells you if yesterday is empty.
 - What you type is kept on the device as you go. Tap **Save** to send it to Google Drive.
 - A banner at the top says **Syncing with Google**. It turns green when Google has everything, then goes away. If something is wrong, a line under the title says so, with a button to try again.

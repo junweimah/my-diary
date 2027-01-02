@@ -2,10 +2,10 @@
 // Keeps a copy of the app's own files so it opens offline. It never touches
 // diary data or requests to Google.
 const PREFIX = 'mydiary-app-';
-const CACHE = `${PREFIX}d82bc68aa0be`;
+const CACHE = `${PREFIX}3d9507098775`;
 const FILES = {
   "app.webmanifest": "173a03e70605b71805ea75c38cbe94381908b9ca1e283198fe219d984fe20dcb",
-  "css/app.css": "5376cc5552f745e753834a8bfd83f42a2712122a890ab4f59b8638d07e10ecd0",
+  "css/app.css": "23de7e3e9193aa8459ed9c0fb6cfbe80ad88dbed16f2bdf0fb17871db9378164",
   "fonts/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
   "fonts/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
   "fonts/lora-latin-ext.woff2": "69106bfe3e8d32ceed93948e122c005df7777ba7140cef5a15405262959f39df",
